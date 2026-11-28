@@ -2,30 +2,33 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>八字命盘与合婚</title>
-<meta name="description" content="排八字、看流年、做合婚和择时，每条规则都公开出处。数据只存在你的浏览器里。">
-<meta name="theme-color" content="#b3212c">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>八字命盘</title>
+<meta name="description" content="八字命盘：排四柱、看大运流年、两人合婚与择时，每条规则都公开出处。数据只存在你的设备里。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="八字命盘">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="appbar">
+<header class="topbar">
   <a class="brand" href="#profiles"><span class="seal" aria-hidden="true">命</span><span>八字命盘</span></a>
-  <nav class="tabs" aria-label="主导航">
-    <a href="#profiles" data-tab="profiles">档案</a>
-    <a href="#pair" data-tab="pair">合婚</a>
-    <a href="#learn" data-tab="learn">学习</a>
-    <a href="#settings" data-tab="settings">设置</a>
-  </nav>
 </header>
+<nav class="navbar" aria-label="主导航">
+  <a class="brand rail-brand" href="#profiles" aria-label="八字命盘"><span class="seal" aria-hidden="true">命</span><span class="brand-t">八字命盘</span></a>
+    <a href="#profiles" data-tab="profiles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v5M12 15.5v5"/></svg><span>命盘</span></a>
+    <a href="#pair" data-tab="pair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><span>合婚</span></a>
+    <a href="#learn" data-tab="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h6a2 2 0 0 1 2 2V19a2 2 0 0 0-2-2H4zM20 5.5h-6a2 2 0 0 0-2 2V19a2 2 0 0 1 2-2h6z"/></svg><span>学习</span></a>
+    <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg><span>设置</span></a>
+</nav>
 <main id="main" tabindex="-1"></main>
-<footer class="foot band">
+<footer class="foot">
   <div class="wrap">
     <p>排盘用 lunar-javascript；规则与出处见 <a href="https://github.com/yhgiam97-tech/bazi-app/blob/main/RULES.md" target="_blank" rel="noopener">RULES.md</a>。强弱、用神与评分为公开的启发式方法，仅供学习参考。数据只保存在本机浏览器。</p>
   </div>

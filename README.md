@@ -1,4 +1,4 @@
-# 八字命盘与合婚（bazi-app）
+# 八字命盘（bazi-app）
 
 一个装在手机上就能用的八字工具：排盘、看流年流月、两人合婚、联合择时，还有十神和地支关系的练习工具。
 
@@ -29,6 +29,7 @@
 ```
 index.html  styles.css  sw.js  manifest.webmanifest  icons/
 vendor/lunar.js            6tail/lunar-javascript v1.7.8（MIT），未修改
+vendor/qrcode.mjs          kazuhikoarase/qrcode-generator（MIT），未修改，用来生成分享二维码
 fonts/                     干支用的 Noto Serif SC Black 子集（SIL OFL 1.1）
 src/core/                  排盘与规则引擎（纯函数，不碰 DOM）
 src/ui/                    界面
@@ -44,6 +45,15 @@ python3 tests/ui/smoke.py     # 界面冒烟测试：手机和桌面宽度，浅
 ```
 
 `tests/local/` 用来放个人命盘的对照测试，已被 git 忽略，不会上传。
+
+## 在设备之间传档案
+
+档案只存在各自设备的浏览器里，不上传。要带到另一台设备：
+- 在"命盘"页点"分享全部到其他设备"，或某份档案的"…"→"分享到其他设备"。
+- 用另一台手机的相机扫二维码，或者把链接发过去（手机上可以直接调出系统分享）。打开后先预览，再点"导入"。
+- 也可以存一个备份文件，在另一台设备上用"从其他设备导入"打开。
+
+档案数据压缩后放在链接"#"后面，浏览器不会把这一段发给网站。链接里有生日信息，只发给信任的人。
 
 ## 访问密码
 

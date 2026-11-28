@@ -26,7 +26,7 @@ async def run_case(b, base, w, h, scheme, problems):
     # landing page: locked until the access password is entered
     await pg.goto(base + '/index.html#profiles'); await pg.wait_for_selector('#gateForm')
     await pg.wait_for_timeout(900); await no_hscroll('landing'); await shot('landing')
-    if await pg.locator('.tabs').is_visible(): problems.append(f'{tag} landing: tabs visible while locked')
+    if await pg.locator('.navbar').is_visible(): problems.append(f'{tag} landing: navigation visible while locked')
     await pg.fill('#gatePw', 'wrong-password'); await pg.click('#gateForm button'); await pg.wait_for_timeout(200)
     if not (await pg.inner_text('#gateErr')).strip(): problems.append(f'{tag} landing: no error for a wrong password')
     await pg.goto(base + '/index.html#pair'); await pg.wait_for_timeout(300)
@@ -35,10 +35,10 @@ async def run_case(b, base, w, h, scheme, problems):
     gate_hash = re.search(r"GATE_HASH = '([0-9a-f]{64})'", open(os.path.join(ROOT, 'src/ui/gate.js')).read()).group(1)
     await pg.evaluate(f"localStorage.setItem('bazi.access.v1', '{gate_hash}')")
     await pg.goto(base + '/index.html#profiles'); await pg.reload(); await pg.wait_for_timeout(400)
-    await pg.click('#sampleBtn'); await pg.wait_for_selector('.pcard')
+    await pg.click('#sampleBtn'); await pg.wait_for_selector('.prow')
     await no_hscroll('profiles'); await shot('profiles')
-    await pg.click('.pcard a.btn'); await pg.wait_for_selector('.pillars')
-    await pg.click('.pillars .ch >> nth=1'); await pg.wait_for_timeout(100)
+    await pg.click('.prow-main >> nth=0'); await pg.wait_for_selector('.pcards')
+    await pg.click('.pcards .ch >> nth=1'); await pg.wait_for_timeout(100)
     await pg.wait_for_selector('.wheel .w-mark circle')
     # explorer: tap a year, the wheel marker and detail follow; drag across the strip
     await pg.click('.yc >> nth=3'); await pg.wait_for_timeout(900)
@@ -82,16 +82,22 @@ async def run_case(b, base, w, h, scheme, problems):
     await pg.wait_for_timeout(200)
     prev = await pg.inner_text('#fprev')
     if '只排三柱' not in prev: problems.append(f'{tag} form preview: {prev!r}')
-    await pg.click('#pform button[type=submit]'); await pg.wait_for_selector('.pillars')
-    # export / import round trip
-    await pg.goto(base + '/index.html#profiles'); await pg.click('#exportBtn'); await pg.wait_for_timeout(200)
-    data = await pg.input_value('#exportBox')
-    count = len(json.loads(data)['profiles'])
-    await pg.evaluate("localStorage.removeItem('bazi.profiles.v1')"); await pg.reload()
-    with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as f: f.write(data); tmp = f.name
-    await pg.set_input_files('#importFile', tmp); await pg.wait_for_timeout(1200)
+    await pg.click('#pform button[type=submit]'); await pg.wait_for_selector('.pcards')
+    # share to another device: sheet with QR + link; opening the link on a "new device" imports
+    await pg.goto(base + '/index.html#profiles'); await pg.click('#shareAll'); await pg.wait_for_selector('dialog.sheet .qr')
+    await no_hscroll('share sheet'); await shot('share')
+    count = await pg.evaluate("JSON.parse(localStorage.getItem('bazi.profiles.v1')||'[]').length")
+    link = await pg.evaluate("(async () => { const m = await import('./src/core/share.js'); return m.shareLink(await m.encodeProfiles(JSON.parse(localStorage.getItem('bazi.profiles.v1')))); })()")
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+    await pg.evaluate("localStorage.removeItem('bazi.profiles.v1')")
+    await pg.goto(link); await pg.reload(); await pg.wait_for_selector('#imSave')
+    await no_hscroll('import'); await shot('import')
+    await pg.click('#imSave'); await pg.wait_for_selector('.prow')
     back = await pg.evaluate("JSON.parse(localStorage.getItem('bazi.profiles.v1')||'[]').length")
-    if back != count: problems.append(f'{tag} import: {back} != {count}')
+    if back != count: problems.append(f'{tag} import via link: {back} != {count}')
+    if 'import=' in pg.url: problems.append(f'{tag} import: share code still in the address bar')
+    # per-profile action sheet
+    await pg.click('[data-more] >> nth=0'); await pg.wait_for_selector('#mShare'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     for e in errs: problems.append(f'{tag} page error: {e}')
     await ctx.close()
 
@@ -103,7 +109,7 @@ async def main():
     problems = []
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for w, h, scheme in [(390, 844, 'light'), (1280, 900, 'dark'), (720, 900, 'light')]:
+        for w, h, scheme in [(390, 844, 'light'), (412, 915, 'dark'), (884, 1004, 'light'), (1440, 900, 'dark')]:  # iPhone, Fold cover / Android, Fold inner, desktop
             await run_case(b, base, w, h, scheme, problems)
         await b.close()
     httpd.shutdown()

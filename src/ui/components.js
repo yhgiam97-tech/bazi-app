@@ -10,9 +10,10 @@ export const ruleLink = id => id ? `<a class="why" href="${RULES_URL}#${esc(id.t
 export const COLS = ['h', 'd', 'm', 'y'];
 export const COLNAME = { y: '年柱', m: '月柱', d: '日柱', h: '时柱' };
 export const toneChip = (tone, text) => `<span class="chip ${esc(tone)}">${esc(text)}</span>`;
+// a rating is a small dot plus the word, not a boxed pill: lighter on screens full of ratings
 export const rateChip = (label, prefix = '') => {
   const tone = { 利: 'good', 旺: 'good', 平: 'mid', 忌: 'bad', 扰: 'bad' }[label] || 'mid';
-  return `<span class="chip ${tone}">${esc(prefix)}${esc(label)}</span>`;
+  return `<span class="rate ${tone}"><i aria-hidden="true"></i>${esc(prefix)}${esc(label)}</span>`;
 };
 
 // one person's 四柱 grid; each character is a button with data-k="A-col-g|z"
@@ -32,6 +33,29 @@ export function pillarGrid(A, owner = 'A', opts = {}) {
     ${row('星运', p => esc(changSheng(dm, p.zhi, s?.changShengSchool)), 'small')}
     ${row('神煞', (p, k) => (ss[k] || []).map(x => `<span class="ss ${x.tone}" title="${esc(x.basis + '：' + x.note)}">${esc(x.name)}</span>`).join(''), 'small ssrow')}
     </tbody></table></div>`;
+}
+
+// 四柱 as four cards (时 日 月 年); 日主 card is highlighted. Details (纳音, 星运, 神煞) sit in a fold-out table.
+export function pillarCards(A, owner = 'A', opts = {}) {
+  const c = A.chart, dm = c.dm, s = opts.settings, ss = A.shensha || {};
+  const ch = (char, k, part) => `<button type="button" class="ch ${wxClass(char)}" data-k="${owner}-${k}-${part}" aria-label="${esc(COLNAME[k] + (part === 'g' ? '天干' : '地支') + char)}">${esc(char)}</button>`;
+  const cards = COLS.map(k => {
+    const p = c.pillars[k];
+    if (!p) return `<div class="pcol unk"><span class="pl">${COLNAME[k]}</span><span class="pg">时辰未知</span></div>`;
+    return `<div class="pcol${k === 'd' ? ' dm' : ''}">
+      <span class="pl">${COLNAME[k]}</span>
+      <span class="pg">${k === 'd' ? '日主' : esc(tenGod(dm, p.gan))}</span>
+      ${ch(p.gan, k, 'g')}${ch(p.zhi, k, 'z')}
+      <span class="phid">${HIDDEN[p.zhi].map(g => `<span class="${wxClass(g)}" title="${esc(tenGod(dm, g))}">${g}</span>`).join('')}</span>
+      <span class="pny">${esc(nayin(p.gz))}</span></div>`;
+  }).join('');
+  const row = (label, f) => `<tr><th scope="row">${label}</th>${COLS.map(k => `<td>${c.pillars[k] ? f(c.pillars[k], k) : '—'}</td>`).join('')}</tr>`;
+  return `<div class="pcards">${cards}</div>
+    <details class="pmore"><summary>藏干十神、星运、神煞</summary><div class="scroll"><table class="tbl pdet"><thead><tr><th></th>${COLS.map(k => `<th scope="col">${COLNAME[k]}</th>`).join('')}</tr></thead><tbody>
+    ${row('藏干', p => HIDDEN[p.zhi].map(g => `<span class="${wxClass(g)}">${g}</span>${esc(tenGod(dm, g))}`).join('<br>'))}
+    ${row('星运', p => esc(changSheng(dm, p.zhi, s?.changShengSchool)))}
+    ${row('神煞', (p, k) => (ss[k] || []).map(x => `<span class="ss ${x.tone}" title="${esc(x.basis + '：' + x.note)}">${esc(x.name)}</span>`).join('') || '—')}
+    </tbody></table></div></details>`;
 }
 
 // explanation for one character of a chart

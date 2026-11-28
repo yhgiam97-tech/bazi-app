@@ -9,6 +9,7 @@ import { CAI_KU, careerProfile, wealthProfile, canCarry } from '../src/core/care
 import { summarize, STEM_IMAGE, WX_COLOR, WX_DIR } from '../src/core/summary.js';
 import { yearTable } from '../src/core/personal.js';
 import { explainRelation } from '../src/core/explain.js';
+import { encodeProfiles, decodeProfiles } from '../src/core/share.js';
 
 const results = [];
 const test = (name, fn) => {
@@ -175,6 +176,23 @@ test('wealth profile always has a level and a note', () => {
   const A = analyzePerson(buildChart(P('1985-11-20', '16:10'), S0), S0);
   ok(['财旺能任', '财多身弱', '身强财弱', '财身平衡'].includes(A.wealth.level)); ok(A.wealth.notes.length >= 1);
 });
+
+// sharing between devices: encode → decode keeps every field; pasted links work too
+{
+  const list = [{ id: 'x1', name: '甲·测试', gender: 'F', calendar: 'lunar', leap: true, date: '1990-08-15', time: '', place: { name: '吉隆坡', lon: 101.69, tz: 8, dst: false }, note: 'n' },
+    { id: 'x2', name: 'B', gender: 'M', calendar: 'solar', leap: false, date: '2000-01-01', time: '23:30', place: { name: '', lon: '', tz: -5, dst: true }, note: '' }];
+  try {
+    const code = await encodeProfiles(list);
+    const back = await decodeProfiles(code);
+    test('share code round-trips every field', () => eq(back, list));
+    const viaLink = await decodeProfiles(`https://example.test/bazi-app/#import=${code}`);
+    test('a pasted share link decodes', () => eq(viaLink.length, 2));
+    test('share code stays short enough for a QR code', () => ok(code.length < 400, `length ${code.length}`));
+  } catch (e) { results.push({ name: 'share round trip', ok: false, err: String(e) }); }
+  let bad = '';
+  try { await decodeProfiles('hello'); } catch (e) { bad = e.message; }
+  test('garbage is rejected with a message', () => ok(bad.includes('分享码'), bad));
+}
 
 // optional private checks (git-ignored): tests/local/private.js
 let extra = [];

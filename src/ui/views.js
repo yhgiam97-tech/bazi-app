@@ -11,8 +11,9 @@ import { summarize } from '../core/summary.js';
 import { explainRelation } from '../core/explain.js';
 import { mountExplorer } from './explorer.js';
 import { createWheel, toWheelRel } from './wheel.js';
+import { openSheet, shareProfiles, importSheet, ICON } from './sheet.js';
 import { store, newId, sanitize, CITIES, SAMPLES } from './store.js';
-import { esc, $, $$, wxClass, ruleLink, RULES_URL, toneChip, rateChip, pillarGrid, charInfo, elementBars, dayunBand, pairDiagramHtml, mountPairDiagram, copyText, COLNAME, groupRelations } from './components.js';
+import { esc, $, $$, wxClass, ruleLink, RULES_URL, toneChip, rateChip, pillarGrid, pillarCards, charInfo, elementBars, dayunBand, pairDiagramHtml, mountPairDiagram, copyText, COLNAME, groupRelations } from './components.js';
 
 const THIS_YEAR = new Date().getFullYear();
 const S = () => store.settings;
@@ -28,47 +29,52 @@ export function renderProfiles(root, ctx) {
   const list = store.profiles;
   const editing = ctx.editId ? store.get(ctx.editId) : null;
   root.innerHTML = `
-  <section class="band"><div class="wrap">
-    <div class="head-row"><h2>档案</h2><div class="actions"><button type="button" class="btn" id="newBtn">新建档案</button></div></div>
-    <p class="sub">档案只保存在这台设备的浏览器里，不会上传。换设备时用"导出 / 导入"。</p>
+  <section class="page">
+    <header class="ph"><h1>命盘</h1>
+      <div class="actions"><button type="button" class="btn" id="newBtn">新建档案</button></div>
+      <p>档案只存在这台设备上。换手机、换电脑，用"分享到其他设备"扫码就能带过去。</p></header>
     <div id="formWrap"></div>
-    <div class="cards" id="cards">${list.length ? list.map(p => {
-      let mini = '';
-      try { mini = pillarsMini(analyze(p)); } catch { mini = '<span class="muted">日期有误</span>'; }
-      return `<article class="card pcard">
-        <div class="pc-top"><h3>${esc(p.name)}</h3><span class="chip mid">${p.gender === 'F' ? '女' : '男'}</span></div>
-        <div class="mini">${mini}</div>
-        <p class="meta"><span>${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)}${p.leap ? '（闰）' : ''}</span><span>${p.time ? esc(p.time) : '时辰未知'}</span><span>${fmtPlace(p)}</span></p>
-        <div class="pc-act"><a class="btn" href="#p-${esc(p.id)}">看命盘</a><button type="button" class="btn ghost" data-edit="${esc(p.id)}">编辑</button><button type="button" class="btn ghost" data-del="${esc(p.id)}">删除</button></div>
-      </article>`;
-    }).join('') : `<div class="empty"><p>还没有档案。新建一个，或者先加载两个虚构的示例看看效果。</p><button type="button" class="btn" id="sampleBtn">加载示例档案</button></div>`}</div>
-    ${list.length >= 2 ? `<p class="next"><a class="btn" href="#pair">去合婚：选两份档案配对</a></p>` : ''}
-    <div class="io"><button type="button" class="btn ghost" id="exportBtn">导出全部（JSON）</button><label class="btn ghost file">导入<input type="file" id="importFile" accept="application/json,.json"></label><span id="ioMsg" class="muted"></span></div>
-    <textarea id="exportBox" class="exportbox" hidden readonly aria-label="导出的数据"></textarea>
-  </div></section>`;
+    <ul class="plist" id="cards">${list.length ? list.map(p => {
+      let A = null; try { A = analyze(p); } catch { /* bad date */ }
+      const dm = A?.chart.dm;
+      return `<li class="prow">
+        <a class="prow-main" href="#p-${esc(p.id)}">
+          <span class="avatar ${dm ? wxClass(dm) : ''}" aria-hidden="true">${dm ? esc(dm) : '?'}</span>
+          <span class="prow-text"><b>${esc(p.name)}</b>
+            <span class="mini">${A ? pillarsMini(A) : '<span class="muted">日期有误</span>'}</span>
+            <small>${p.gender === 'F' ? '女' : '男'}　${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)}${p.leap ? '（闰）' : ''}　${p.time ? esc(p.time) : '时辰未知'}　${fmtPlace(p)}</small></span>
+          <span class="chev">${ICON.chev}</span></a>
+        <button type="button" class="iconbtn" data-more="${esc(p.id)}" aria-label="${esc(p.name)} 的更多操作">${ICON.more}</button>
+      </li>`;
+    }).join('') : `<li class="empty"><p>还没有档案。新建一个，或者先加载两个虚构的示例看看效果。</p><button type="button" class="btn" id="sampleBtn">加载示例档案</button></li>`}</ul>
+    ${list.length >= 2 ? `<p class="next"><a class="btn ghost" href="#pair">选两份档案合婚</a></p>` : ''}
+    <div class="io">
+      ${list.length ? `<button type="button" class="btn ghost" id="shareAll">${ICON.share}分享全部到其他设备</button>` : ''}
+      <button type="button" class="btn ghost" id="importBtn">${ICON.file}从其他设备导入</button>
+    </div>
+  </section>`;
   const openForm = p => renderForm($('#formWrap', root), p, ctx);
   if (editing || !list.length) openForm(editing || null);
-  $('#newBtn', root).addEventListener('click', () => openForm(null));
+  $('#newBtn', root).addEventListener('click', () => { openForm(null); $('#formWrap', root).scrollIntoView({ behavior: 'smooth' }); });
   $('#sampleBtn', root)?.addEventListener('click', () => { SAMPLES.forEach(p => store.upsert(sanitize(p))); ctx.rerender(); });
-  $$('[data-edit]', root).forEach(b => b.addEventListener('click', () => { openForm(store.get(b.dataset.edit)); $('#formWrap', root).scrollIntoView({ behavior: 'smooth' }); }));
-  $$('[data-del]', root).forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.armed) { store.remove(b.dataset.del); ctx.rerender(); return; }
-    b.dataset.armed = '1'; b.textContent = '再点一次确认删除'; b.classList.add('danger');
-    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = '删除'; b.classList.remove('danger'); } }, 4000);
+  $('#shareAll', root)?.addEventListener('click', () => shareProfiles(store.profiles, `全部 ${store.profiles.length} 份档案`));
+  $('#importBtn', root).addEventListener('click', () => importSheet(() => ctx.rerender()));
+  $$('[data-more]', root).forEach(b => b.addEventListener('click', () => {
+    const p = store.get(b.dataset.more);
+    openSheet(p.name, `<div class="menu">
+      <a class="menu-item" href="#p-${esc(p.id)}" data-close>${ICON.chev}看命盘</a>
+      <button type="button" class="menu-item" id="mShare">${ICON.share}分享到其他设备</button>
+      <button type="button" class="menu-item" id="mEdit">${ICON.edit}编辑</button>
+      <button type="button" class="menu-item danger" id="mDel">${ICON.trash}删除</button></div>`, (d, close) => {
+      d.querySelector('#mShare').addEventListener('click', () => { close(); shareProfiles([p], p.name); });
+      d.querySelector('#mEdit').addEventListener('click', () => { close(); openForm(p); $('#formWrap', root).scrollIntoView({ behavior: 'smooth' }); });
+      const del = d.querySelector('#mDel');
+      del.addEventListener('click', () => {
+        if (del.dataset.armed) { store.remove(p.id); close(); ctx.rerender(); return; }
+        del.dataset.armed = '1'; del.lastChild.textContent = '再点一次，确认删除'; 
+      });
+    });
   }));
-  $('#exportBtn', root).addEventListener('click', async () => {
-    const txt = store.exportJson();
-    const box = $('#exportBox', root);
-    box.hidden = false; box.value = txt;
-    const ok = await copyText(txt);
-    $('#ioMsg', root).textContent = ok ? '已复制到剪贴板，也可以在下面的框里全选复制。' : '请在下面的框里全选复制。';
-  });
-  $('#importFile', root).addEventListener('change', async e => {
-    const f = e.target.files[0];
-    if (!f) return;
-    try { const r = store.importJson(await f.text()); $('#ioMsg', root).textContent = `导入完成：新增 ${r.added}，更新 ${r.updated}`; setTimeout(ctx.rerender, 600); }
-    catch (err) { $('#ioMsg', root).textContent = '导入失败：' + err.message; }
-  });
 }
 
 function renderForm(wrap, p, ctx) {
@@ -163,36 +169,41 @@ export function renderPersonal(root, ctx) {
     const solar = c.hourKnown ? (t.shiftMin ? `真太阳时 ${String(t.solar.h).padStart(2, '0')}:${String(t.solar.mi).padStart(2, '0')}（修正 ${t.shiftMin} 分钟）` : '按钟表时间排盘') : '时辰未知，只排三柱';
     const sp = A.spouse, cp = A.career, wp = A.wealth;
     const ty = sm.thisYear;
+    const row = (key, label, lead, body) => `<details class="srow" data-k="${key}"><summary><span class="sl">${label}</span><span class="sk">${lead}</span></summary><div class="sb">${body}</div></details>`;
     root.innerHTML = `
-    <section class="band head"><div class="wrap">
-      <div class="head-row"><h1 class="pname">${esc(p.name)}</h1><div class="actions"><a class="btn ghost" href="#edit-${esc(p.id)}">编辑</a><button type="button" class="btn" id="copyP">复制给 Claude 深入分析</button></div></div>
-      <p class="lede"><span>${p.gender === 'F' ? '女' : '男'}</span><span>${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)} ${esc(p.time || '')}</span><span>${fmtPlace(p)}</span><span>${esc(solar)}</span></p>
-      ${pillarGrid(A, 'A', { settings: S() })}
-      <div class="cap" id="capP" aria-live="polite">点任意一个干支，看它的五行、十神、藏干和神煞。</div>
+    <section class="page phead">
+      <header class="ph"><h1>${esc(p.name)}</h1>
+        <div class="actions">
+          <button type="button" class="iconbtn" id="shareP" aria-label="分享到其他设备">${ICON.share}</button>
+          <a class="iconbtn" href="#edit-${esc(p.id)}" aria-label="编辑档案">${ICON.edit}</a>
+          <button type="button" class="btn sm" id="copyP">复制给 Claude</button></div>
+        <p class="lede"><span>${p.gender === 'F' ? '女' : '男'}</span><span>${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)} ${esc(p.time || '')}</span><span>${fmtPlace(p)}</span><span>${esc(solar)}</span></p></header>
+      ${pillarCards(A, 'A', { settings: S() })}
+      <div class="cap" id="capP" aria-live="polite">${charInfo(A, 'A-d-g')}<p class="muted">点任意一个干支，看它的五行、十神、藏干和神煞。</p></div>
       <p class="muted small">胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? `，命宫 ${esc(c.extra.mingGong)}` : ''}；出生后 ${c.yun.years} 年 ${c.yun.months} 个月起运${c.yun.approx ? '（时辰未知，约数）' : ''}</p>
-    </div></section>
-    <nav class="secnav" aria-label="本页章节"><div class="scroll"><a href="#s-sum" data-jump>总览</a><a href="#s-years" data-jump>流年</a><a href="#s-dayun" data-jump>大运</a><a href="#s-work" data-jump>事业财富</a><a href="#s-love" data-jump>感情</a><a href="#s-balance" data-jump>强弱用神</a></div></nav>
+    </section>
+    <nav class="secnav" aria-label="本页章节"><div class="scroll"><a href="#s-years" data-jump>流年</a><a href="#s-sum" data-jump>总览</a><a href="#s-dayun" data-jump>大运</a><a href="#s-work" data-jump>事业财富</a><a href="#s-love" data-jump>感情</a><a href="#s-balance" data-jump>强弱用神</a></div></nav>
 
-    <section class="band" id="s-sum"><div class="wrap">
-      <h2><span class="gzq">${esc(sm.quote)}</span>${esc(sm.image)}</h2>
-      <dl class="reading">
-        <dt>日主</dt><dd>${esc(sm.self)}${sm.tiaohou ? ` ${esc(sm.tiaohou)}。` : ''}</dd>
-        ${ty ? `<dt>${ty.year} ${esc(ty.gz)}</dt><dd><div class="dimrow">${ty.dims.map(d => `<span class="dimc"><span class="dn">${d.name}</span>${rateChip(d.label)}</span>`).join('')}</div>
-          <p>${ty.dims.filter(d => d.why).map(d => `${d.name}：${esc(d.why)}`).join('；') || '今年各方面都比较平稳。'}${sm.dayun ? `　现在走${esc(sm.dayun.gz)}大运（${sm.dayun.startYear}–${sm.dayun.endYear}），运势${esc(sm.dayun.rate?.fortune.label || '平')}。` : ''}</p></dd>` : ''}
-        <dt>事业</dt><dd><p>${sm.career.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.career)}</p></dd>
-        <dt>财富</dt><dd><p>${sm.wealth.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.wealth)}</p></dd>
-        <dt>感情</dt><dd><p>${sm.love.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.romance)}</p></dd>
-        <dt>留意</dt><dd><p class="yrs"><span>运势偏弱或有冲克的年份</span>${yearChips(sm.watch)}</p></dd>
-        <dt>宜</dt><dd><ul class="yi">${sm.yi.map(v => `<li><b class="${WX_KEY[v.wx]}">${esc(v.name)}</b><span>颜色 ${esc(v.color)}</span><span>方位 ${esc(v.dir)}</span><span>行业 ${esc(v.trade)}</span></li>`).join('')}</ul>
-          <p>做法：${sm.actions.map(esc).join('；')}。${sm.ji ? `少用${esc(sm.ji.name)}的颜色（${esc(sm.ji.color)}）。` : ''}</p></dd>
-      </dl>
-      <p class="note">这一页的文字都由公开的规则推导：用神、十神和每年的打分。它是读盘的提纲，不是断语。${ruleLink('H-summary')}　想要更细的解读，用上面的"复制给 Claude"。</p>
-    </div></section>
-
-    <section class="band alt" id="s-years"><div class="wrap">
+    <section class="band" id="s-years"><div class="wrap">
       <h2>流年与流月</h2>
       <p class="sub">每年按同一套规则打分：用神与忌神、太岁、夫妻宫、配偶星、财星与官杀。${ruleLink('H-rating')}</p>
       <div id="explorer"></div>
+    </div></section>
+
+    <section class="band alt" id="s-sum"><div class="wrap">
+      <h2><span class="gzq">${esc(sm.quote)}</span>${esc(sm.image)}</h2>
+      <div class="reading">
+        ${row('self', '日主', esc(`${c.dm}${WX[wxOf(c.dm)]}，${st.label}，用神${y.yong.map(v => v.name).join('、')}`), `<p>${esc(sm.self)}${sm.tiaohou ? ` ${esc(sm.tiaohou)}。` : ''}</p>`)}
+        ${ty ? row('now', '今年', `<span class="dimrow"><b>${ty.year} ${esc(ty.gz)}</b>${ty.dims.map(d => `<span class="dimc"><span class="dn">${d.name}</span>${rateChip(d.label)}</span>`).join('')}</span>`,
+          `<p>${ty.dims.filter(d => d.why).map(d => `${d.name}：${esc(d.why)}`).join('；') || '今年各方面都比较平稳。'}${sm.dayun ? `　现在走${esc(sm.dayun.gz)}大运（${sm.dayun.startYear}–${sm.dayun.endYear}），运势${esc(sm.dayun.rate?.fortune.label || '平')}。` : ''}</p>`) : ''}
+        ${row('career', '事业', esc(sm.career[0] || ''), `<p>${sm.career.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.career)}</p>`)}
+        ${row('wealth', '财富', esc(sm.wealth[0] || ''), `<p>${sm.wealth.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.wealth)}</p>`)}
+        ${row('love', '感情', esc(sm.love[0] || ''), `<p>${sm.love.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.romance)}</p>`)}
+        ${row('watch', '留意', sm.watch.length ? esc(sm.watch.join('、') + ' 年') : '未来十年没有特别要留意的年份', `<p class="yrs"><span>运势偏弱或有冲克的年份</span>${yearChips(sm.watch)}</p>`)}
+        ${row('yi', '宜', esc(sm.yi.map(v => `${v.name}：${v.color}，${v.dir}`).join('；')), `<ul class="yi">${sm.yi.map(v => `<li><b class="${WX_KEY[v.wx]}">${esc(v.name)}</b><span>颜色 ${esc(v.color)}</span><span>方位 ${esc(v.dir)}</span><span>行业 ${esc(v.trade)}</span></li>`).join('')}</ul>
+          <p>做法：${sm.actions.map(esc).join('；')}。${sm.ji ? `少用${esc(sm.ji.name)}的颜色（${esc(sm.ji.color)}）。` : ''}</p>`)}
+      </div>
+      <p class="note">点任意一行展开理由。这些文字都由公开的规则推导：用神、十神和每年的打分。它是读盘的提纲，不是断语。${ruleLink('H-summary')}</p>
     </div></section>
 
     <section class="band" id="s-dayun"><div class="wrap">
@@ -259,6 +270,8 @@ export function renderPersonal(root, ctx) {
     });
     xp.goto(xp.years().some(r => r.year === THIS_YEAR) ? THIS_YEAR : xp.years()[0].year);
     $('#copyP', root).addEventListener('click', e => copyText(personalPrompt(A, xp.years(), sm), e.currentTarget));
+    $('#shareP', root).addEventListener('click', () => shareProfiles([p], p.name));
+    if (matchMedia('(min-width: 900px)').matches) $$('.srow', root).forEach(d => { d.open = true; });
     $$('[data-goto]', root).forEach(b => b.addEventListener('click', () => { xp.goto(+b.dataset.goto); $('#s-years', root).scrollIntoView({ behavior: 'smooth' }); }));
     $$('[data-jump]', root).forEach(a => a.addEventListener('click', e => { e.preventDefault(); $(a.getAttribute('href'), root)?.scrollIntoView({ behavior: 'smooth' }); }));
   }, root);
@@ -268,7 +281,7 @@ const ratePeriodSafe = (A, gz) => ratePeriod(A, gz, S(), { kind: 'dayun' });
 // ============ 合婚 ============
 export function renderPair(root, ctx) {
   const list = store.profiles;
-  if (list.length < 2) { root.innerHTML = `<section class="band"><div class="wrap"><h2>合婚需要两份档案</h2><p>先去<a href="#profiles">档案</a>新建两份（一男一女最常见，也可以任意两份）。</p></div></section>`; return; }
+  if (list.length < 2) { root.innerHTML = `<section class="band"><div class="wrap"><header class="ph"><h1>合婚</h1></header><h2>合婚需要两份档案</h2><p>先去<a href="#profiles">档案</a>新建两份（一男一女最常见，也可以任意两份）。</p></div></section>`; return; }
   let a = store.ui.pairA, b = store.ui.pairB;
   if (!store.get(a)) a = (list.find(p => p.gender === 'M') || list[0]).id;
   if (!store.get(b) || b === a) b = (list.find(p => p.id !== a && p.gender !== store.get(a).gender) || list.find(p => p.id !== a)).id;
@@ -292,7 +305,7 @@ export function renderPair(root, ctx) {
     const opt = sel => list.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}（${p.gender === 'F' ? '女' : '男'}）</option>`).join('');
     root.innerHTML = `
     <section class="band top"><div class="wrap">
-      <div class="head-row"><h2>合婚：${esc(A.label)} × ${esc(B.label)}</h2><button type="button" class="btn light" id="copyPair">复制给 Claude 深入分析</button></div>
+      <header class="ph"><h1>合婚</h1><div class="actions"><button type="button" class="btn sm" id="copyPair">复制给 Claude</button></div><p>${esc(A.label)} 和 ${esc(B.label)} 的两张命盘放在一起看。</p></header>
       <div class="pickers"><label>甲方<select id="pa">${opt(a)}</select></label><span>×</span><label>乙方<select id="pb">${opt(b)}</select></label></div>
       <div class="hero">
         <div class="paper">${pairDiagramHtml(A, B, S())}<div class="cap" id="capPair" aria-live="polite"><b>点任意一个字或一条连线</b><br>看它的五行、十神，以及两盘之间的关系。</div></div>
@@ -374,7 +387,7 @@ export function renderLearn(root) {
   let dm = store.ui.learnDm || '癸';
   root.innerHTML = `
   <section class="band"><div class="wrap">
-    <h2>练习工具：自己推一遍</h2>
+    <header class="ph"><h1>学习</h1><p>练习工具：先自己推一遍，再看答案。</p></header>
     <p class="sub">每条规则的出处见 <a href="${RULES_URL}" target="_blank" rel="noopener">RULES.md</a>。</p>
     <div class="grid2">
       <div class="card"><h3>十神速查</h3><p class="note">选一个日主，看其他天干、地支（取本气）对它是什么十神。</p>
@@ -448,7 +461,7 @@ export function renderSettings(root, ctx) {
   const s = S();
   const opt = (id, cur, list) => `<select id="${id}">${list.map(([v, t]) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   root.innerHTML = `<section class="band"><div class="wrap">
-    <h2>设置：流派选择与参数</h2>
+    <header class="ph"><h1>设置</h1><p>流派选择与参数。</p></header>
     <p class="sub">各家说法不一的地方，都放在这里让你选。每一项的出处见 <a href="${RULES_URL}" target="_blank" rel="noopener">RULES.md</a>。默认值取有两个以上出处支持的说法；与常见排盘网站不同的地方，在 RULES.md 里有说明。</p>
     <form class="card form settings" id="sform">
       <label>子时换日${opt('ziHour', s.ziHour, [[1, '23:00 换日（晚子时算次日）'], [2, '晚子时日柱仍按当天']])}</label>
