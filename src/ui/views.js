@@ -17,7 +17,7 @@ import { createWheel, toWheelRel } from './wheel.js';
 import { openSheet, shareProfiles, importSheet, scanSheet, ICON } from './sheet.js';
 import { store, newId, sanitize, SAMPLES } from './store.js';
 import { cityFieldHtml, wireCityField } from './cityfield.js';
-import { esc, $, $$, wxClass, ruleLink, RULES_URL, toneChip, rateChip, pillarGrid, pillarCards, charInfo, elementBars, dayunBand, pairDiagramHtml, mountPairDiagram, copyText, COLNAME, groupRelations } from './components.js';
+import { esc, $, $$, wxClass, ruleLink, RULES_URL, toneChip, rateChip, bigPillars, pillarDetails, charInfo, elementBars, dayunBand, pairDiagramHtml, mountPairDiagram, copyText, COLNAME, groupRelations } from './components.js';
 
 const THIS_YEAR = new Date().getFullYear();
 const S = () => store.settings;
@@ -202,6 +202,8 @@ function renderForm(wrap, p, ctx) {
 const DIM_KEYS = ['fortune', 'career', 'wealth', 'romance'];
 const yearChips = list => list.length ? list.map(y => `<button type="button" class="ychip" data-goto="${y}">${y}</button>`).join('') : `<span class="muted">${L('未来十年没有特别突出的年份', 'No standout year in the next ten')}</span>`;
 
+const TABS = [['now', '今年', 'Now'], ['pillars', '四柱', 'Pillars'], ['years', '流年', 'Years'], ['reading', '解读', 'Reading']];
+
 export function renderPersonal(root, ctx) {
   const p = store.get(ctx.id);
   if (!p) { root.innerHTML = `<section class="band"><div class="wrap"><h2>${L('找不到这份档案', "This chart isn't here")}</h2><p><a href="#profiles">${L('返回档案', 'Back to charts')}</a></p></div></section>`; return; }
@@ -211,125 +213,78 @@ export function renderPersonal(root, ctx) {
     const cur = dayunAt(c, THIS_YEAR);
     const sm = summarize(A, ahead, { year: THIS_YEAR, dayun: cur, dayunRate: cur ? ratePeriodSafe(A, cur.gz) : null });
     const t = c.times;
-    const solar = c.hourKnown ? (t.shiftMin ? L(`真太阳时 ${String(t.solar.h).padStart(2, '0')}:${String(t.solar.mi).padStart(2, '0')}（修正 ${t.shiftMin} 分钟）`, `true solar time ${String(t.solar.h).padStart(2, '0')}:${String(t.solar.mi).padStart(2, '0')} (${t.shiftMin} min correction)`) : L('按钟表时间排盘', 'charted on clock time')) : L('时辰未知，只排三柱', 'hour unknown, three pillars only');
-    const sp = A.spouse, cp = A.career, wp = A.wealth;
-    const ty = sm.thisYear;
+    const hm = `${String(t.solar.h).padStart(2, '0')}:${String(t.solar.mi).padStart(2, '0')}`;
+    const solar = c.hourKnown ? (t.shiftMin ? L(`真太阳时 ${hm}`, `true solar time ${hm}`) : '') : L('时辰未知', 'hour unknown');
     const J = L('、', ', '), SC = L('；', '; '), DOT = L('。', '.');
-    const row = (key, label, lead, body) => `<details class="srow" data-k="${key}"><summary><span class="sl">${label}</span><span class="sk">${lead}</span></summary><div class="sb">${body}</div></details>`;
-    const strongYears = L('走强的年份', 'Strong years');
+    const tab = TABS.some(x => x[0] === ctx.ptab) ? ctx.ptab : 'now';
+    const ti = TABS.findIndex(x => x[0] === tab);
     root.innerHTML = `
-    <section class="page phead">
+    <section class="page cpage">
       <header class="ph"><h1>${esc(p.name)}</h1>
         <div class="actions">
           <button type="button" class="iconbtn" id="shareP" aria-label="${L('分享到其他设备', 'Share to another device')}">${ICON.share}</button>
-          <a class="iconbtn" href="#edit-${esc(p.id)}" aria-label="${L('编辑档案', 'Edit chart')}">${ICON.edit}</a>
-          <button type="button" class="btn sm" id="copyP">${L('复制给 Claude', 'Copy for Claude')}</button></div>
-        <p class="lede"><span>${GENDER(p.gender)}</span><span>${p.calendar === 'lunar' ? L('农历 ', 'Lunar ') : ''}${esc(p.date)} ${esc(p.time || '')}</span><span>${fmtPlace(p)}</span><span>${esc(solar)}</span></p></header>
-      ${todayCard(A, ahead.find(r => r.year === THIS_YEAR))}
-      ${pillarCards(A, 'A', { settings: S() })}
-      <div class="cap" id="capP" aria-live="polite">${charInfo(A, 'A-d-g')}<p class="muted">${L('点任意一个干支，看它的五行、十神、藏干和神煞。', 'Tap any character to see its element, ten god, hidden stems and symbolic stars.')}</p></div>
-      <p class="muted small">${L(`胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? `，命宫 ${esc(c.extra.mingGong)}` : ''}；出生后 ${c.yun.years} 年 ${c.yun.months} 个月起运${c.yun.approx ? '（时辰未知，约数）' : ''}`,
-        `Conception pillar 胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? `, life palace 命宫 ${esc(c.extra.mingGong)}` : ''}; luck pillars start ${c.yun.years} years ${c.yun.months} months after birth${c.yun.approx ? ' (hour unknown, approximate)' : ''}`)}</p>
-    </section>
-    <nav class="secnav" aria-label="${L('本页章节', 'Sections')}"><div class="scroll"><a href="#s-years" data-jump>${L('流年', 'Years')}</a><a href="#s-sum" data-jump>${L('总览', 'Overview')}</a><a href="#s-dayun" data-jump>${L('大运', 'Luck pillars')}</a><a href="#s-work" data-jump>${L('事业财富', 'Career & wealth')}</a><a href="#s-love" data-jump>${L('感情', 'Love')}</a><a href="#s-balance" data-jump>${L('强弱用神', 'Strength')}</a></div></nav>
-
-    <section class="band" id="s-years"><div class="wrap">
-      <h2>${L('流年与流月', 'Years and months 流年 · 流月')}</h2>
-      <p class="sub">${L('每年按同一套规则打分：用神与忌神、太岁、夫妻宫、配偶星、财星与官杀。', 'Every year is scored by the same rules: useful and unfavourable elements, Tai Sui, the spouse palace and star, Wealth and Power stars.')}${ruleLink('H-rating')}</p>
-      <div id="explorer"></div>
-    </div></section>
-
-    <section class="band alt" id="s-sum"><div class="wrap">
-      <h2><span class="gzq">${esc(sm.quote)}</span>${esc(sm.image)}</h2>
-      <div class="reading">
-        ${row('self', L('日主', 'Day Master'), esc(L(`${c.dm}${WX[wxOf(c.dm)]}，${st.label}，用神${y.yong.map(v => v.name).join('、')}`, `${c.dm} ${wxName(wxOf(c.dm))}, ${te(st.label).toLowerCase()}, useful: ${y.yong.map(v => v.name).join(', ')}`)), `<p>${esc(sm.self)}${sm.tiaohou ? ` ${esc(sm.tiaohou)}${DOT}` : ''}</p>`)}
-        ${ty ? row('now', L('今年', 'This year'), `<span class="dimrow"><b>${ty.year} ${esc(ty.gz)}</b>${ty.dims.map(d => `<span class="dimc"><span class="dn">${d.name}</span>${rateChip(d.label)}</span>`).join('')}</span>`,
-          `<p>${ty.dims.filter(d => d.why).map(d => `${d.name}${L('：', ': ')}${esc(d.why)}`).join(SC) || L('今年各方面都比较平稳。', 'A fairly even year in every area.')}${sm.dayun ? L(`　现在走${esc(sm.dayun.gz)}大运（${sm.dayun.startYear}–${sm.dayun.endYear}），运势${esc(sm.dayun.rate?.fortune.label || '平')}。`, ` Current luck pillar: ${esc(sm.dayun.gz)} (${sm.dayun.startYear}–${sm.dayun.endYear}), fortune ${esc(te(sm.dayun.rate?.fortune.label || '平')).toLowerCase()}.`) : ''}</p>`) : ''}
-        ${row('career', L('事业', 'Career'), esc(sm.career[0] || ''), `<p>${sm.career.map(esc).join(SC)}${DOT}</p><p class="yrs"><span>${strongYears}</span>${yearChips(sm.best.career)}</p>`)}
-        ${row('wealth', L('财富', 'Wealth'), esc(sm.wealth[0] || ''), `<p>${sm.wealth.map(esc).join(SC)}${DOT}</p><p class="yrs"><span>${strongYears}</span>${yearChips(sm.best.wealth)}</p>`)}
-        ${row('love', L('感情', 'Love'), esc(sm.love[0] || ''), `<p>${sm.love.map(esc).join(SC)}${DOT}</p><p class="yrs"><span>${strongYears}</span>${yearChips(sm.best.romance)}</p>`)}
-        ${row('watch', L('留意', 'Watch'), sm.watch.length ? esc(L(sm.watch.join('、') + ' 年', sm.watch.join(', '))) : L('未来十年没有特别要留意的年份', 'No year in the next ten needs special care'), `<p class="yrs"><span>${L('运势偏弱或有冲克的年份', 'Years with weaker fortune or clashes')}</span>${yearChips(sm.watch)}</p>`)}
-        ${row('yi', L('宜', 'Favourable'), esc(sm.yi.map(v => `${v.name}${L('：', ': ')}${v.color}${L('，', '; ')}${v.dir}`).join(SC)), `<ul class="yi">${sm.yi.map(v => `<li><b class="${WX_KEY[v.wx]}">${esc(v.name)}</b><span>${L('颜色', 'Colours')} ${esc(v.color)}</span><span>${L('方位', 'Direction')} ${esc(v.dir)}</span><span>${L('行业', 'Fields')} ${esc(v.trade)}</span></li>`).join('')}</ul>
-          <p>${L('做法：', 'What to do: ')}${sm.actions.map(esc).join(SC)}${DOT}${sm.ji ? L(`少用${esc(sm.ji.name)}的颜色（${esc(sm.ji.color)}）。`, ` Go easy on ${esc(sm.ji.name)} colours (${esc(sm.ji.color)}).`) : ''}</p>`)}
+          <a class="iconbtn" href="#edit-${esc(p.id)}" aria-label="${L('编辑档案', 'Edit chart')}">${ICON.edit}</a></div>
+        <p class="lede"><span>${GENDER(p.gender)}</span><span>${p.calendar === 'lunar' ? L('农历 ', 'Lunar ') : ''}${esc(p.date)} ${esc(p.time || '')}</span><span>${fmtPlace(p)}</span>${solar ? `<span>${esc(solar)}</span>` : ''}</p></header>
+      <div class="ctabs-bar"><div class="ctabs" role="tablist" aria-label="${L('命盘分页', 'Chart sections')}" style="--i:${ti}">
+        <span class="ctab-pill" aria-hidden="true"></span>
+        ${TABS.map(([k, zh, en]) => `<button type="button" role="tab" id="tab-${k}" aria-controls="tp-${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${L(zh, en)}</button>`).join('')}
+      </div></div>
+      <div class="tpanel" id="tp-now" role="tabpanel" aria-labelledby="tab-now" ${tab === 'now' ? '' : 'hidden'}>${nowPanel(A, ahead, cur)}</div>
+      <div class="tpanel" id="tp-pillars" role="tabpanel" aria-labelledby="tab-pillars" ${tab === 'pillars' ? '' : 'hidden'}>${pillarsPanel(A, cur)}</div>
+      <div class="tpanel" id="tp-years" role="tabpanel" aria-labelledby="tab-years" ${tab === 'years' ? '' : 'hidden'}>
+        <div id="explorer"></div>
+        <section class="sec" id="s-dayun">
+          <h2>${cur ? L(`现在走${esc(cur.gz)}大运（${cur.startYear}–${cur.endYear}）`, `Current luck pillar: ${esc(cur.gz)} (${cur.startYear}–${cur.endYear})`) : L('大运', 'Luck pillars 大运')}</h2>
+          <p class="sub">${L('大运十年一换，年龄按虚岁。红色刻度是今年。', 'Luck pillars change every ten years; ages are counted the Chinese way (虚岁). The red mark is this year.')}</p>
+          ${dayunBand([{ label: L('大运', 'Luck'), list: c.dayun }], { from: Math.max(c.dayun[0].startYear - 2, c.birthYear), to: Math.min(c.dayun[0].startYear + 62, c.dayun[c.dayun.length - 1].endYear + 1), today: THIS_YEAR + 0.9 })}
+          <div class="scroll"><table class="tbl dytbl"><thead><tr><th>${L('大运', 'Pillar')}</th><th>${L('年份', 'Years')}</th><th>${L('虚岁', 'Age')}</th><th>${L('十神', 'Ten gods')}</th>${DIM_KEYS.map(k => `<th>${dimName(k)}</th>`).join('')}</tr></thead><tbody>
+          ${c.dayun.slice(0, 9).map(d => { const r = ratePeriodSafe(A, d.gz); return `<tr class="${d === cur ? 'now' : ''}"><td class="gz"><b class="${wxClass(d.gz[0])}">${d.gz[0]}</b><b class="${wxClass(d.gz[1])}">${d.gz[1]}</b></td><td class="nowrap">${d.startYear}–${d.endYear}</td><td class="nowrap">${d.startAge}–${d.endAge}</td><td class="nowrap">${esc(te(tenGod(c.dm, d.gz[0])))} / ${esc(te(tenGodZhi(c.dm, d.gz[1])))}</td>${DIM_KEYS.map(k => `<td>${rateChip(r[k].label)}</td>`).join('')}</tr>`; }).join('')}
+          </tbody></table></div>
+        </section>
       </div>
-      <p class="note">${L('点任意一行展开理由。这些文字都由公开的规则推导：用神、十神和每年的打分。它是读盘的提纲，不是断语。', 'Tap a row to see the reasons. All of this text comes from open rules: useful elements, ten gods and the yearly scores. It is an outline for reading the chart, not a verdict.')}${ruleLink('H-summary')}</p>
-    </div></section>
+      <div class="tpanel" id="tp-reading" role="tabpanel" aria-labelledby="tab-reading" ${tab === 'reading' ? '' : 'hidden'}>${readingPanel(A, sm, { J, SC, DOT })}</div>
+    </section>`;
 
-    <section class="band" id="s-dayun"><div class="wrap">
-      <h2>${cur ? L(`现在走${esc(cur.gz)}大运（${cur.startYear}–${cur.endYear}）`, `Current luck pillar: ${esc(cur.gz)} (${cur.startYear}–${cur.endYear})`) : L('大运', 'Luck pillars 大运')}</h2>
-      <p class="sub">${L('大运十年一换，年龄按虚岁。红色刻度是今年。', 'Luck pillars change every ten years; ages are counted the Chinese way (虚岁). The red mark is this year.')}</p>
-      ${dayunBand([{ label: L('大运', 'Luck'), list: c.dayun }], { from: Math.max(c.dayun[0].startYear - 2, c.birthYear), to: Math.min(c.dayun[0].startYear + 62, c.dayun[c.dayun.length - 1].endYear + 1), today: THIS_YEAR + 0.9 })}
-      <div class="scroll"><table class="tbl dytbl"><thead><tr><th>${L('大运', 'Pillar')}</th><th>${L('年份', 'Years')}</th><th>${L('虚岁', 'Age')}</th><th>${L('十神', 'Ten gods')}</th>${DIM_KEYS.map(k => `<th>${dimName(k)}</th>`).join('')}</tr></thead><tbody>
-      ${c.dayun.slice(0, 9).map(d => { const r = ratePeriodSafe(A, d.gz); return `<tr class="${d === cur ? 'now' : ''}"><td class="gz"><b class="${wxClass(d.gz[0])}">${d.gz[0]}</b><b class="${wxClass(d.gz[1])}">${d.gz[1]}</b></td><td class="nowrap">${d.startYear}–${d.endYear}</td><td class="nowrap">${d.startAge}–${d.endAge}</td><td class="nowrap">${esc(te(tenGod(c.dm, d.gz[0])))} / ${esc(te(tenGodZhi(c.dm, d.gz[1])))}</td>${DIM_KEYS.map(k => `<td>${rateChip(r[k].label)}</td>`).join('')}</tr>`; }).join('')}
-      </tbody></table></div>
-    </div></section>
+    // tabs: tap, or arrow keys inside the tab bar
+    const bar = $('.ctabs', root);
+    const show = (k, { focus = false } = {}) => {
+      ctx.ptab = k;
+      const i = TABS.findIndex(x => x[0] === k);
+      bar.style.setProperty('--i', i);
+      $$('[role=tab]', bar).forEach(b => { const on = b.dataset.tab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+      $$('.tpanel', root).forEach(pn => { const on = pn.id === 'tp-' + k; if (on && pn.hidden) { pn.classList.remove('enter'); void pn.offsetWidth; pn.classList.add('enter'); } pn.hidden = !on; });
+      const top = bar.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight * 0.6) bar.closest('.ctabs-bar').scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
+    bar.addEventListener('keydown', e => {
+      const i = TABS.findIndex(x => x[0] === (ctx.ptab || tab));
+      const k = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: TABS.length - 1 }[e.key];
+      if (k === undefined) return;
+      e.preventDefault(); show(TABS[(k + TABS.length) % TABS.length][0], { focus: true });
+    });
+    $$('[data-tab-go]', root).forEach(b => b.addEventListener('click', () => show(b.dataset.tabGo)));
 
-    <section class="band alt" id="s-work"><div class="wrap">
-      <h2>${L('事业看官杀与月令，财富看财星和身能否任财', 'Career follows Power and the month branch; wealth follows the Wealth stars and whether you can carry them')}</h2>
-      <p class="sub">${L(`${esc(cp.monthGod ? `月令是${cp.monthGod}` : '')}；${esc(wp.level)}，${esc(wp.style)}。财星和官杀在流年里被引动时，事业、财富两项分数就会变化。`,
-        `${cp.monthGod ? `Month branch: ${esc(tn(cp.monthGod))}. ` : ''}${esc(wp.levelText)}; ${esc(wp.style)}. When a year stirs the Wealth or Power stars, the career and wealth scores move.`)}</p>
-      <div class="two">
-        <div><h3>${L('事业', 'Career')} ${ruleLink('H-career')}</h3>
-          <ul class="plain">${cp.themes.map(x => `<li>${esc(x.t)}</li>`).join('')}${cp.risks.map(x => `<li class="warn">${esc(x.t)}</li>`).join('')}</ul>
-          <p class="note">${L('按用神发力：', 'Play to your useful elements: ')}${cp.actions.map(esc).join(SC)}${DOT}</p>
-          <p class="yrs"><span>${L('事业走强', 'Strong career years')}</span>${yearChips(sm.best.career)}</p></div>
-        <div><h3>${L('财富', 'Wealth')} ${ruleLink('H-wealth')}</h3>
-          <p class="big-l">${esc(wp.levelText)}<small>${L(`财星占命局 ${Math.round(wp.share * 100)}%`, `Wealth stars: ${Math.round(wp.share * 100)}% of the chart`)}</small></p>
-          <ul class="plain">${wp.notes.map(x => `<li>${esc(x.t)}</li>`).join('')}<li>${esc(wp.style)}</li></ul>
-          <p class="yrs"><span>${L('财富走强', 'Strong wealth years')}</span>${yearChips(sm.best.wealth)}</p></div>
-      </div>
-    </div></section>
-
-    <section class="band" id="s-love"><div class="wrap">
-      <h2>${L(`配偶星是${esc(sp.wxName)}，夫妻宫是${esc(sp.palace.zhi)}`, `Spouse star: ${esc(sp.wxName)}. Spouse palace: ${esc(sp.palace.zhi)}`)}</h2>
-      <p class="sub">${sp.male ? L('男命看财星：正财是妻，偏财是异性缘。', "For a man, look at the Wealth stars: Direct Wealth 正财 is the wife, Indirect Wealth 偏财 is romantic luck. ") : L('女命看官杀：正官是丈夫，七杀是情人或丈夫。', 'For a woman, look at the Power stars: Direct Officer 正官 is the husband, Seven Killings 七杀 a lover or husband. ')}${L('日支是夫妻宫。', 'The day branch is the spouse palace.')}${ruleLink('R-spouse')}</p>
-      <div class="three">
-        <div><h3>${L(`配偶星（${esc(sp.starNames)}）`, 'Spouse star')}</h3>${L('', `<p class="note">${esc(sp.starNames)}</p>`)}
-          <p>${L('天干透出：', 'On the stems: ')}${sp.visible.length ? sp.visible.map(x => `<span class="chip good">${esc(COLNAME[x.col])} ${esc(x.char)} ${esc(te(x.god))}</span>`).join(' ') : `<span class="muted">${L('没有透出', 'none')}</span>`}</p>
-          <p>${L('地支藏：', 'Hidden in branches: ')}${sp.hidden.length ? sp.hidden.map(x => `<span class="chip mid">${L(`${esc(x.zhi)}中${esc(x.char)}${x.main ? '（本气）' : ''}`, `${esc(x.char)} in ${esc(x.zhi)}${x.main ? ' (main qi)' : ''}`)}</span>`).join(' ') : `<span class="muted">${L('没有', 'none')}</span>`}</p></div>
-        <div><h3>${L(`夫妻宫 ${esc(sp.palace.zhi)}（${esc(sp.palace.god)}）`, `Spouse palace ${esc(sp.palace.zhi)} (${esc(te(sp.palace.god))})`)}</h3>
-          <p>${L('藏干：', 'Hidden stems: ')}${sp.palace.hidden.map(h => L(`${esc(h.g)}（${esc(h.god)}）`, `${esc(h.g)} (${esc(te(h.god))})`)).join(J)}</p>
-          <p class="note">${L('夫妻宫被合，感情易动、易成；被冲、被害、被刑，易有变动或摩擦。', 'A combined spouse palace means love moves and comes together easily; clashed, harmed or punished, it brings change or friction.')}</p></div>
-        <div><h3>${L('命局内部的关系', 'Relations inside the chart')}</h3>
-          <ul class="rels">${A.internal.filter(r => !r.minor).map(r => `<li>${toneChip(r.tone, te(r.type))}${esc(r.name)}${ruleLink(r.rule)}<span class="rx">${esc(explainRelation(r))}</span></li>`).join('') || `<li class="muted">${L('没有明显的合冲刑害', 'No clear harmonies, clashes, punishments or harms')}</li>`}</ul>
-          ${A.internal.some(r => r.minor) ? `<details><summary>${L('较弱的关系', 'Weaker relations')}</summary><ul class="rels">${A.internal.filter(r => r.minor).map(r => `<li>${toneChip(r.tone, te(r.type))}${esc(r.name)}</li>`).join('')}</ul></details>` : ''}</div>
-      </div>
-    </div></section>
-
-    <section class="band alt" id="s-balance"><div class="wrap">
-      <h2>${L(`${esc(c.dm)}${WX[wxOf(c.dm)]}日主，${esc(st.label)}，用神${y.yong.map(v => esc(v.name)).join('、')}`, `Day Master ${esc(c.dm)} ${wxName(wxOf(c.dm))}: ${esc(te(st.label).toLowerCase())}, useful elements ${y.yong.map(v => esc(v.name)).join(', ')}`)}</h2>
-      <p class="sub">${L('强弱和用神是<b>启发式估算</b>：按月令、通根、透干给每个字打分。公式见', 'Strength and useful elements are a <b>heuristic estimate</b>: each character is scored by the month, roots and visible stems. Formula:')} ${ruleLink('H-strength')}</p>
-      <div class="three">
-        <div><h3>${L('五行数量', 'Element count')}</h3>${elementBars(A.totals.visible, L('五行（天干加地支本气）', 'Five elements (stems plus branch main qi)'))}<p class="note">${L(`天干加地支本气，共 ${c.hourKnown ? 8 : 6} 个字。`, `Stems plus each branch's main qi: ${c.hourKnown ? 8 : 6} characters.`)}</p></div>
-        <div><h3>${L(`帮身占比 ${Math.round(st.share * 100)}%`, `Support: ${Math.round(st.share * 100)}%`)}</h3>
-          <div class="meter" role="img" aria-label="${L(`帮身占比 ${Math.round(st.share * 100)}%`, `Support ${Math.round(st.share * 100)}%`)}"><span class="mv" style="width:${Math.min(100, st.share * 100)}%"></span><span class="mk" style="left:42%"></span><span class="mk" style="left:55%"></span></div>
-          <p class="note">${L(`42% 以下算身弱，55% 以上算身强。${st.deLing ? '得令' : '不得令'}；${st.deDi ? '日主在地支有根' : '日主在地支无根'}。`, `Below 42% counts as weak, above 55% as strong. ${st.deLing ? 'In season (得令)' : 'Out of season (不得令)'}; ${st.deDi ? 'the Day Master has roots in the branches' : 'the Day Master has no roots in the branches'}.`)}</p>
-          ${st.flags.map(x => `<p class="warn">${esc(x)}</p>`).join('')}
-          <details><summary>${L('看每个字的分数', 'Score for each character')}</summary><table class="tbl"><thead><tr><th>${L('位置', 'Where')}</th><th>${L('十神', 'Ten god')}</th><th>${L('归类', 'Group')}</th><th class="num">${L('分', 'Score')}</th></tr></thead><tbody>${st.rows.map(r => `<tr><td>${esc(r.where)}</td><td>${esc(te(r.god))}</td><td>${esc(te(r.grp))}</td><td class="num">${r.w}</td></tr>`).join('')}</tbody></table>
-          <p class="note">${L('合计：', 'Totals: ')}${Object.entries(st.groups).map(([k, v]) => `${te(k)} ${v}`).join(L('，', ', '))}</p></details></div>
-        <div><h3>${L('用神与忌神', 'Useful and unfavourable')}</h3>
-          <p>${y.yong.map((v, i) => `<span class="chip good">${i === 0 ? L('第一用神 ', 'Main useful: ') : L('用神 ', 'Useful: ')}${esc(v.name)}${L(`（${esc(v.grp)}）`, ` (${esc(te(v.grp))})`)}</span>`).join(' ')}</p>
-          <p>${y.ji.map((v, i) => `<span class="chip bad">${i === 0 ? L('最忌 ', 'Most unfavourable: ') : L('忌 ', 'Unfavourable: ')}${esc(v.name)}${L(`（${esc(v.grp)}）`, ` (${esc(te(v.grp))})`)}</span>`).join(' ')}</p>
-          <ul class="plain">${y.reasons.map(r => `<li>${esc(r)}</li>`).join('')}${y.tiaohou ? `<li>${esc(y.tiaohou)}</li>` : ''}</ul></div>
-      </div>
-    </div></section>`;
-    $$('.ch', root).forEach(b => b.addEventListener('click', () => { $$('.ch', root).forEach(x => x.classList.toggle('on', x === b)); $('#capP', root).innerHTML = charInfo(A, b.dataset.k); }));
+    // 四柱: tap a character to explain it
+    $$('.bp .ch', root).forEach(b => b.addEventListener('click', () => { $$('.bp .ch', root).forEach(x => x.classList.toggle('on', x === b)); $('#capP', root).innerHTML = charInfo(A, b.dataset.k); }));
     const xp = mountExplorer($('#explorer', root), A, {
       settings: S(), thisYear: THIS_YEAR, n: S().yearsAhead, from: store.ui.yearFrom || THIS_YEAR,
       onRange: v => { if (v == null || v === THIS_YEAR) delete store.ui.yearFrom; else store.ui.yearFrom = v; store.saveUi(); },
     });
-    xp.goto(xp.years().some(r => r.year === THIS_YEAR) ? THIS_YEAR : xp.years()[0].year);
     $('#copyP', root).addEventListener('click', e => copyText(personalPrompt(A, xp.years(), sm), e.currentTarget));
     $('#shareP', root).addEventListener('click', () => shareProfiles([p], p.name));
-    if (matchMedia('(min-width: 900px)').matches) $$('.srow', root).forEach(d => { d.open = true; });
-    $$('[data-goto]', root).forEach(b => b.addEventListener('click', () => { xp.goto(+b.dataset.goto); $('#s-years', root).scrollIntoView({ behavior: 'smooth' }); }));
-    $$('[data-jump]', root).forEach(a => a.addEventListener('click', e => { e.preventDefault(); $(a.getAttribute('href'), root)?.scrollIntoView({ behavior: 'smooth' }); }));
+    if (matchMedia('(min-width: 900px)').matches) $$('#tp-reading .srow', root).forEach(d => { d.open = true; });
+    // a year anywhere on the page opens it in 流年
+    $$('[data-goto]', root).forEach(b => b.addEventListener('click', () => { show('years'); xp.goto(+b.dataset.goto); }));
   }, root);
 }
 const ratePeriodSafe = (A, gz) => ratePeriod(A, gz, S(), { kind: 'dayun' });
 
-// 今年 / 本月 at a glance (dashboard card). Plain words first, numbers second.
+// ---------- 今年 tab: this year in plain words, four ratings, this month, the next three years ----------
 const VERDICT = { 利: ['今年整体顺，适合主动推进', 'A smooth year overall: a good time to push ahead'], 平: ['今年整体平稳，按部就班就好', 'A steady year overall: keep to your plan'], 忌: ['今年整体偏紧，稳中求进，多留余地', 'A tighter year overall: move steadily and leave yourself room'] };
+const DIMCODE = { fortune: 'f', career: 'c', wealth: 'w', romance: 'r' };
+const toneOf = l => ({ 利: 'good', 旺: 'good', 忌: 'bad', 扰: 'bad' }[l] || 'mid');
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v * 100) / 100);
 function currentMonth(A) {
   const now = new Date(), key = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
   const ms = [...monthTable(A, THIS_YEAR - 1, S()), ...monthTable(A, THIS_YEAR, S())];
@@ -337,27 +292,126 @@ function currentMonth(A) {
   for (const m of ms) if (m.startYear * 10000 + m.startMonth * 100 + m.startDay <= key) cur = m;
   return cur;
 }
-function todayCard(A, yr) {
+function nowPanel(A, ahead, cur) {
+  const yr = ahead.find(r => r.year === THIS_YEAR);
   if (!yr) return '';
-  const dims = DIM_KEYS.map(k => {
-    const v = yr[k], why = yr.reasons.filter(x => x.dim === { fortune: 'f', career: 'c', wealth: 'w', romance: 'r' }[k] && x.delta).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
-    return { k, name: dimName(k), v, why: why ? why.text : L('没有特别的作用', 'Nothing in particular') };
-  });
-  const best = dims.filter(d => d.k !== 'fortune' && d.v.score >= 1).sort((a, b) => b.v.score - a.v.score)[0];
+  const reasons = k => yr.reasons.filter(x => x.dim === DIMCODE[k] && x.delta).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const row = k => {
+    const v = yr[k], rs = reasons(k), tone = toneOf(v.label), w = (Math.min(Math.abs(v.score), 3) / 3 * 50).toFixed(1);
+    return `<li><details class="drow"><summary>
+      <span class="dn">${dimName(k)}</span><span class="dv ${tone}">${esc(te(v.label))}</span>
+      <span class="dbar" aria-hidden="true"><i class="${tone}${v.score < 0 ? ' neg' : ''}" style="width:${w}%"></i></span>
+      <span class="ds">${sgn(v.score)}</span>
+      <span class="dw">${esc(rs[0]?.text || L('没有特别的作用', 'Nothing in particular'))}</span></summary>
+      ${rs.length > 1 ? `<ul class="reasons">${rs.slice(1).map(x => `<li class="${x.delta > 0 ? 'pos' : 'neg'}">${esc(x.text)}<b>${sgn(x.delta)}</b></li>`).join('')}</ul>` : ''}
+      <p class="drow-src">${ruleLink(rs[0]?.rule || 'H-rating')}</p></details></li>`;
+  };
   const m = currentMonth(A);
-  const tone = l => ({ 利: 'good', 旺: 'good', 忌: 'bad', 扰: 'bad' }[l] || 'mid');
-  const verdict = L(...(VERDICT[yr.fortune.label] || VERDICT['平']));
-  return `<section class="nowcard" aria-label="${L('今年和本月', 'This year and this month')}">
-    <div class="today-head"><div><span class="today-k">${L('今年', 'This year')}</span><b class="today-gz"><span class="${wxClass(yr.gz[0])}">${yr.gz[0]}</span><span class="${wxClass(yr.gz[1])}">${yr.gz[1]}</span></b><span class="today-y">${yr.year}</span></div>
-      <button type="button" class="btn ghost sm" data-goto="${yr.year}">${L('看流年', 'See years')}</button></div>
-    <p class="today-v">${verdict}${best ? L(`；${best.name}是今年最好的一项`, `; ${best.name.toLowerCase()} is the strongest area this year`) : ''}${L('。', '.')}</p>
-    <div class="tiles">${dims.map(d => `<button type="button" class="tile ${tone(d.v.label)}" data-goto="${yr.year}">
-      <span class="tl">${d.name}</span><span class="tv">${esc(te(d.v.label))}</span>
-      <span class="meter2" aria-hidden="true"><i class="${tone(d.v.label)}${d.v.score < 0 ? ' neg' : ''}" style="--w:${(Math.min(Math.abs(d.v.score), 3) / 6).toFixed(3)}"></i></span>
-      <span class="tw">${esc(d.why)}</span></button>`).join('')}</div>
-    ${m ? `<div class="today-m"><span class="today-k">${L('本月', 'This month')}</span><b class="${wxClass(m.gz[0])}">${m.gz[0]}</b><b class="${wxClass(m.gz[1])}">${m.gz[1]}</b><small>${L(`${md(m)} 起`, `from ${md(m)}`)}</small>
-      <span class="today-mr">${DIM_KEYS.map(k => `<span class="dimc"><span class="dn">${dimName(k)}</span>${rateChip(m[k].label)}</span>`).join('')}</span></div>` : ''}
-  </section>`;
+  const mOff = m ? DIM_KEYS.filter(k => m[k].label !== '平') : [];
+  const mLine = !m ? '' : mOff.length ? L(`${mOff.map(k => dimName(k) + m[k].label).join('、')}，其余平稳`, `${mOff.map(k => `${dimName(k)} ${te(m[k].label).toLowerCase()}`).join(', ')}; the rest fair`) : L('四项都平稳', 'all four fair');
+  const next = ahead.filter(r => r.year > THIS_YEAR).slice(0, 3);
+  const nth = cur ? THIS_YEAR - cur.startYear + 1 : 0;
+  return `<div class="nowgrid"><div><section class="now">
+      <p class="now-k">${L(`${yr.year} 流年`, `${yr.year} year pillar`)}</p>
+      <div class="now-gz"><span class="gzbig"><b class="${wxClass(yr.gz[0])}">${yr.gz[0]}</b><b class="${wxClass(yr.gz[1])}">${yr.gz[1]}</b></span><span class="now-badge">${L('今年', 'This year')}</span></div>
+      <p class="now-v">${L(...(VERDICT[yr.fortune.label] || VERDICT['平']))}${L('。', '.')}</p>
+      ${cur ? `<p class="now-dy">${L(`${esc(cur.gz)}大运 ${cur.startYear}–${cur.endYear}，今年是第 ${nth} 年`, `Luck pillar ${esc(cur.gz)}, ${cur.startYear}–${cur.endYear}: year ${nth} of 10`)}</p>` : ''}
+    </section>
+    <ul class="dimlist">${DIM_KEYS.map(row).join('')}</ul>
+    <p class="hint dimhint">${L('点一行看全部理由', 'Tap a row for all the reasons')}</p></div><div>
+    ${m ? `<section class="now-m"><h2>${L('本月', 'This month')}</h2><b class="gzm"><span class="${wxClass(m.gz[0])}">${m.gz[0]}</span><span class="${wxClass(m.gz[1])}">${m.gz[1]}</span></b><p>${L(`${md(m)}起，${mLine}`, `from ${md(m)}, ${mLine}`)}</p></section>` : ''}
+    <section class="now-next"><h2>${L('接下来', 'Coming up')}</h2>
+      <div class="nextgrid">${next.map(r => `<button type="button" class="nextc" data-goto="${r.year}"><span class="nc-y">${r.year}</span><b class="gzm"><span class="${wxClass(r.gz[0])}">${r.gz[0]}</span><span class="${wxClass(r.gz[1])}">${r.gz[1]}</span></b><span class="nc-r ${toneOf(r.fortune.label)}">${L(`运势 ${r.fortune.label}`, `Fortune ${te(r.fortune.label).toLowerCase()}`)}</span></button>`).join('')}</div>
+      <button type="button" class="btn wide" data-tab-go="years">${L('看十年走势', 'See ten years')}</button>
+    </section></div></div>`;
+}
+
+// ---------- 四柱 tab: the eight characters, what the tapped one means, the key facts ----------
+function pillarsPanel(A, cur) {
+  const c = A.chart, st = A.strength, y = A.yong, sp = A.spouse;
+  const J = L('、', ', ');
+  const uniq = a => [...new Set(a)];
+  const COLW = { y: L('年', 'year'), m: L('月', 'month'), d: L('日', 'day'), h: L('时', 'hour') };
+  const vis = sp.visible[0], hid = sp.hidden.find(h => h.main) || sp.hidden[0];
+  const spouseLine = vis ? L(`${sp.wxName}：${vis.god}透在${COLW[vis.col]}干${vis.char}`, `${sp.wxName}: ${tn(vis.god)} shows on the ${COLW[vis.col]} stem ${vis.char}`)
+    : hid ? L(`${sp.wxName}：藏在${COLW[hid.col]}支${hid.zhi}`, `${sp.wxName}: hidden in the ${COLW[hid.col]} branch ${hid.zhi}`) : L(`${sp.wxName}：原局没有`, `${sp.wxName}: not in the chart`);
+  const palaceRels = uniq(A.internal.filter(r => !r.minor && r.keys?.includes('A-d-z')).map(r => r.name));
+  const rels = uniq(A.internal.filter(r => !r.minor).map(r => r.name));
+  const ss = ['y', 'm', 'd', 'h'].filter(k => A.shensha?.[k]?.length).map(k => `${COLW[k]} ${A.shensha[k].map(x => te(x.name)).join(J)}`);
+  const fact = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  return `<div class="pgrid2"><div>${bigPillars(A, 'A')}
+    <div class="cap" id="capP" aria-live="polite">${charInfo(A, 'A-d-g')}</div>
+    <p class="hint">${L('点任意一个字，看它的五行、十神和神煞', 'Tap any character to see its element, ten god and symbolic stars')}</p></div><div>
+    <dl class="facts">
+      ${fact(L('强弱', 'Strength'), L(`${esc(st.label)}，帮身力量占 ${Math.round(st.share * 100)}%`, `${esc(tn(st.label))}, support ${Math.round(st.share * 100)}%`))}
+      ${fact(L('用神', 'Useful'), `${y.yong.map(v => esc(v.name)).join(J)}<span class="muted">　${L('忌', 'avoid')} ${y.ji.map(v => esc(v.name)).join(J)}</span>`)}
+      ${fact(L('配偶星', 'Spouse star'), esc(spouseLine))}
+      ${fact(L('夫妻宫', 'Spouse palace'), `${esc(sp.palace.zhi)}${L(`（${esc(sp.palace.god)}）`, ` (${esc(te(sp.palace.god))})`)}${palaceRels.length ? `<span class="muted">${L('；', '; ')}${palaceRels.map(esc).join(J)}</span>` : ''}`)}
+      ${rels.length ? fact(L('原局', 'In the chart'), rels.map(esc).join(J)) : ''}
+      ${ss.length ? fact(L('神煞', 'Stars'), ss.map(esc).join(L('；', '; '))) : ''}
+      ${cur ? fact(L('大运', 'Luck pillar'), L(`${esc(cur.gz)} ${cur.startYear}–${cur.endYear}，${cur.startAge}–${cur.endAge} 岁`, `${esc(cur.gz)} ${cur.startYear}–${cur.endYear}, age ${cur.startAge}–${cur.endAge}`)) : ''}
+    </dl>
+    <div class="folds">
+      <details class="fold"><summary>${L('藏干十神、纳音、星运、神煞', 'Hidden stems, Nayin, life stages, stars')}</summary>${pillarDetails(A, { settings: S() })}
+        <p class="note">${L(`胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? `，命宫 ${esc(c.extra.mingGong)}` : ''}；出生后 ${c.yun.years} 年 ${c.yun.months} 个月起运${c.yun.approx ? '（时辰未知，约数）' : ''}`, `Conception pillar 胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? `, life palace 命宫 ${esc(c.extra.mingGong)}` : ''}; luck pillars start ${c.yun.years} years ${c.yun.months} months after birth${c.yun.approx ? ' (hour unknown, approximate)' : ''}`)}</p></details>
+      <details class="fold"><summary>${L('强弱与用神是怎么算的', 'How strength and useful elements are worked out')}</summary>${balanceBlock(A)}</details>
+      <details class="fold"><summary>${L(`命局内部的关系（${A.internal.length}）`, `Relations inside the chart (${A.internal.length})`)}</summary>
+        <ul class="rels">${A.internal.filter(r => !r.minor).map(r => `<li><b>${esc(r.name)}</b><span class="rx">${esc(explainRelation(r))}</span></li>`).join('') || `<li class="muted">${L('没有明显的合冲刑害', 'No clear harmonies, clashes, punishments or harms')}</li>`}
+        ${A.internal.filter(r => r.minor).map(r => `<li class="muted">${esc(r.name)}</li>`).join('')}</ul>${ruleLink('R-zhi-liuhe')}</details>
+    </div></div></div>`;
+}
+function balanceBlock(A) {
+  const c = A.chart, st = A.strength, y = A.yong;
+  return `<p class="sub">${L('强弱和用神是<b>启发式估算</b>：按月令、通根、透干给每个字打分。', 'Strength and useful elements are a <b>heuristic estimate</b>: each character is scored by the month, roots and visible stems.')} ${ruleLink('H-strength')}</p>
+    <div class="two">
+      <div><h3>${L('五行数量', 'Element count')}</h3>${elementBars(A.totals.visible, L('五行（天干加地支本气）', 'Five elements (stems plus branch main qi)'))}<p class="note">${L(`天干加地支本气，共 ${c.hourKnown ? 8 : 6} 个字。`, `Stems plus each branch's main qi: ${c.hourKnown ? 8 : 6} characters.`)}</p></div>
+      <div><h3>${L(`帮身占比 ${Math.round(st.share * 100)}%`, `Support: ${Math.round(st.share * 100)}%`)}</h3>
+        <div class="meter" role="img" aria-label="${L(`帮身占比 ${Math.round(st.share * 100)}%`, `Support ${Math.round(st.share * 100)}%`)}"><span class="mv" style="width:${Math.min(100, st.share * 100)}%"></span><span class="mk" style="left:42%"></span><span class="mk" style="left:55%"></span></div>
+        <p class="note">${L(`42% 以下算身弱，55% 以上算身强。${st.deLing ? '得令' : '不得令'}；${st.deDi ? '日主在地支有根' : '日主在地支无根'}。`, `Below 42% counts as weak, above 55% as strong. ${st.deLing ? 'In season (得令)' : 'Out of season (不得令)'}; ${st.deDi ? 'the Day Master has roots in the branches' : 'the Day Master has no roots in the branches'}.`)}</p>
+        ${st.flags.map(x => `<p class="warn">${esc(x)}</p>`).join('')}
+        <ul class="plain">${y.reasons.map(r => `<li>${esc(r)}</li>`).join('')}${y.tiaohou ? `<li>${esc(y.tiaohou)}</li>` : ''}</ul></div>
+    </div>
+    <details><summary>${L('看每个字的分数', 'Score for each character')}</summary><table class="tbl"><thead><tr><th>${L('位置', 'Where')}</th><th>${L('十神', 'Ten god')}</th><th>${L('归类', 'Group')}</th><th class="num">${L('分', 'Score')}</th></tr></thead><tbody>${st.rows.map(r => `<tr><td>${esc(r.where)}</td><td>${esc(te(r.god))}</td><td>${esc(te(r.grp))}</td><td class="num">${r.w}</td></tr>`).join('')}</tbody></table>
+      <p class="note">${L('合计：', 'Totals: ')}${Object.entries(st.groups).map(([k, v]) => `${te(k)} ${v}`).join(L('，', ', '))}</p></details>`;
+}
+
+// ---------- 解读 tab: the overview in sentences, then career, wealth and love ----------
+function readingPanel(A, sm, { J, SC, DOT }) {
+  const sp = A.spouse, cp = A.career, wp = A.wealth, c = A.chart, st = A.strength, y = A.yong;
+  const row = (key, label, lead, body) => `<details class="srow" data-k="${key}"><summary><span class="sl">${label}</span><span class="sk">${lead}</span></summary><div class="sb">${body}</div></details>`;
+  const strongYears = L('走强的年份', 'Strong years');
+  return `<section class="rd-head"><p class="rd-q ${wxClass(c.dm)}">${esc(sm.quote)}</p><p class="rd-img">${esc(sm.image)}</p><p class="rd-src">${L('《滴天髓》', 'From 《滴天髓》')}</p></section>
+    <div class="reading">
+      ${row('self', L('日主', 'Day Master'), esc(L(`${c.dm}${WX[wxOf(c.dm)]}，${st.label}，用神${y.yong.map(v => v.name).join('、')}`, `${c.dm} ${wxName(wxOf(c.dm))}, ${te(st.label).toLowerCase()}, useful: ${y.yong.map(v => v.name).join(', ')}`)), `<p>${esc(sm.self)}${sm.tiaohou ? ` ${esc(sm.tiaohou)}${DOT}` : ''}</p>`)}
+      ${row('career', L('事业', 'Career'), esc(sm.career[0] || ''), `<p>${sm.career.map(esc).join(SC)}${DOT}</p><p class="yrs"><span>${strongYears}</span>${yearChips(sm.best.career)}</p>`)}
+      ${row('wealth', L('财富', 'Wealth'), esc(sm.wealth[0] || ''), `<p>${sm.wealth.map(esc).join(SC)}${DOT}</p><p class="yrs"><span>${strongYears}</span>${yearChips(sm.best.wealth)}</p>`)}
+      ${row('love', L('感情', 'Love'), esc(sm.love[0] || ''), `<p>${sm.love.map(esc).join(SC)}${DOT}</p><p class="yrs"><span>${strongYears}</span>${yearChips(sm.best.romance)}</p>`)}
+      ${row('watch', L('留意', 'Watch'), sm.watch.length ? esc(L(sm.watch.join('、') + ' 年', sm.watch.join(', '))) : L('未来十年没有特别要留意的年份', 'No year in the next ten needs special care'), `<p class="yrs"><span>${L('运势偏弱或有冲克的年份', 'Years with weaker fortune or clashes')}</span>${yearChips(sm.watch)}</p>`)}
+      ${row('yi', L('宜', 'Favourable'), esc(sm.yi.map(v => `${v.name}${L('：', ': ')}${v.color}${L('，', '; ')}${v.dir}`).join(SC)), `<ul class="yi">${sm.yi.map(v => `<li><b class="${WX_KEY[v.wx]}">${esc(v.name)}</b><span>${L('颜色', 'Colours')} ${esc(v.color)}</span><span>${L('方位', 'Direction')} ${esc(v.dir)}</span><span>${L('行业', 'Fields')} ${esc(v.trade)}</span></li>`).join('')}</ul>
+        <p>${L('做法：', 'What to do: ')}${sm.actions.map(esc).join(SC)}${DOT}${sm.ji ? L(`少用${esc(sm.ji.name)}的颜色（${esc(sm.ji.color)}）。`, ` Go easy on ${esc(sm.ji.name)} colours (${esc(sm.ji.color)}).`) : ''}</p>`)}
+    </div>
+    <p class="hint">${L('点一行展开理由。这些文字都由公开的规则推导，是读盘的提纲，不是断语。', 'Tap a row for the reasons. All of this comes from open rules: an outline for reading the chart, not a verdict.')} ${ruleLink('H-summary')}</p>
+
+    <section class="sec"><h2>${L('事业与财富', 'Career and wealth')}</h2>
+      <div class="two">
+        <div><h3>${L('事业', 'Career')}</h3>
+          <ul class="plain">${cp.themes.map(x => `<li>${esc(x.t)}</li>`).join('')}${cp.risks.map(x => `<li class="warn">${esc(x.t)}</li>`).join('')}</ul>
+          <p class="note">${L('按用神发力：', 'Play to your useful elements: ')}${cp.actions.map(esc).join(SC)}${DOT} ${ruleLink('H-career')}</p></div>
+        <div><h3>${L('财富', 'Wealth')}</h3>
+          <p class="big-l">${esc(wp.levelText)}<small>${L(`财星占命局 ${Math.round(wp.share * 100)}%`, `Wealth stars: ${Math.round(wp.share * 100)}% of the chart`)}</small></p>
+          <ul class="plain">${wp.notes.map(x => `<li>${esc(x.t)}</li>`).join('')}<li>${esc(wp.style)}</li></ul>${ruleLink('H-wealth')}</div>
+      </div>
+    </section>
+
+    <section class="sec"><h2>${L(`感情：配偶星${esc(sp.wxName)}，夫妻宫${esc(sp.palace.zhi)}`, `Love: spouse star ${esc(sp.wxName)}, spouse palace ${esc(sp.palace.zhi)}`)}</h2>
+      <p class="sub">${sp.male ? L('男命看财星：正财是妻，偏财是异性缘。', "For a man, look at the Wealth stars: Direct Wealth 正财 is the wife, Indirect Wealth 偏财 is romantic luck. ") : L('女命看官杀：正官是丈夫，七杀是情人或丈夫。', 'For a woman, look at the Power stars: Direct Officer 正官 is the husband, Seven Killings 七杀 a lover or husband. ')}${L('日支是夫妻宫。', 'The day branch is the spouse palace.')} ${ruleLink('R-spouse')}</p>
+      <ul class="plain">${sm.love.map(x => `<li>${esc(x)}</li>`).join('')}
+        <li>${L('夫妻宫被合，感情易动、易成；被冲、被害、被刑，易有变动或摩擦。', 'A combined spouse palace means love moves and comes together easily; clashed, harmed or punished, it brings change or friction.')}</li></ul>
+    </section>
+
+    <section class="sec claude"><h2>${L('想要更深入的解读？', 'Want a deeper reading?')}</h2>
+      <p class="sub">${L('把这份命盘的数据和评分复制下来，粘贴给 Claude。', "Copy this chart's data and scores and paste them into Claude.")}</p>
+      <button type="button" class="btn ghost" id="copyP">${L('复制给 Claude', 'Copy for Claude')}</button></section>`;
 }
 
 // ============ 合婚 ============

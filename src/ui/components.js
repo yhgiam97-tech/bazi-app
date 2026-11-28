@@ -39,27 +39,33 @@ export function pillarGrid(A, owner = 'A', opts = {}) {
     </tbody></table></div>`;
 }
 
-// 四柱 as four cards (时 日 月 年); 日主 card is highlighted. Details (纳音, 星运, 神煞) sit in a fold-out table.
-export function pillarCards(A, owner = 'A', opts = {}) {
-  const c = A.chart, dm = c.dm, s = opts.settings, ss = A.shensha || {};
-  const ch = (char, k, part) => `<button type="button" class="ch ${wxClass(char)}" data-k="${owner}-${k}-${part}" aria-label="${esc(COLNAME[k] + PART(part) + char)}">${esc(char)}</button>`;
-  const cards = COLS.map(k => {
+// 四柱, large: four columns (时 日 月 年), each character a button with data-k="A-col-g|z".
+// The 日主 is selected at first; its label is in seal red. Hidden stems sit under each branch.
+export function bigPillars(A, owner = 'A') {
+  const c = A.chart, dm = c.dm;
+  const ch = (char, k, part, on) => `<button type="button" class="ch ${wxClass(char)}${on ? ' on' : ''}" data-k="${owner}-${k}-${part}" aria-label="${esc(COLNAME[k] + PART(part) + char)}">${esc(char)}</button>`;
+  return `<div class="bp">${COLS.map(k => {
     const p = c.pillars[k];
-    if (!p) return `<div class="pcol unk"><span class="pl">${COLNAME[k]}</span><span class="pg">${L('时辰未知', 'Hour unknown')}</span></div>`;
-    return `<div class="pcol${k === 'd' ? ' dm' : ''}">
-      <span class="pl">${COLNAME[k]}</span>
-      <span class="pg">${k === 'd' ? te('日主') : esc(te(tenGod(dm, p.gan)))}</span>
-      ${ch(p.gan, k, 'g')}${ch(p.zhi, k, 'z')}
-      <span class="phid">${HIDDEN[p.zhi].map(g => `<span class="${wxClass(g)}" title="${esc(te(tenGod(dm, g)))}">${g}</span>`).join('')}</span>
-      <span class="pny">${esc(te(nayin(p.gz)))}</span></div>`;
-  }).join('');
+    if (!p) return `<div class="bp-col unk"><span class="bp-l">${COLNAME[k]}</span><span class="bp-u">${L('时辰未知', 'Hour unknown')}</span></div>`;
+    return `<div class="bp-col${k === 'd' ? ' dm' : ''}">
+      <span class="bp-l">${COLNAME[k]}</span>
+      <span class="bp-g">${k === 'd' ? te('日主') : esc(te(tenGod(dm, p.gan)))}</span>
+      ${ch(p.gan, k, 'g', k === 'd')}${ch(p.zhi, k, 'z')}
+      <span class="bp-g">${esc(te(tenGodZhi(dm, p.zhi)))}</span>
+      <span class="bp-h"><span class="bp-hl">${L('藏', 'hidden')}</span>${HIDDEN[p.zhi].map(g => `<b class="${wxClass(g)}" title="${esc(te(tenGod(dm, g)))}">${g}</b>`).join('')}</span></div>`;
+  }).join('')}</div>`;
+}
+
+// the fold-out table: 藏干十神, 纳音, 星运, 神煞 per pillar
+export function pillarDetails(A, opts = {}) {
+  const c = A.chart, dm = c.dm, s = opts.settings, ss = A.shensha || {};
   const row = (label, f) => `<tr><th scope="row">${label}</th>${COLS.map(k => `<td>${c.pillars[k] ? f(c.pillars[k], k) : '—'}</td>`).join('')}</tr>`;
-  return `<div class="pcards">${cards}</div>
-    <details class="pmore"><summary>${L('藏干十神、星运、神煞', 'Hidden stems, life stages, symbolic stars')}</summary><div class="scroll"><table class="tbl pdet"><thead><tr><th></th>${COLS.map(k => `<th scope="col">${COLNAME[k]}</th>`).join('')}</tr></thead><tbody>
+  return `<div class="scroll"><table class="tbl pdet"><thead><tr><th></th>${COLS.map(k => `<th scope="col">${COLNAME[k]}</th>`).join('')}</tr></thead><tbody>
     ${row(L('藏干', 'Hidden stems'), p => HIDDEN[p.zhi].map(g => `<span class="${wxClass(g)}">${g}</span>${L('', ' ')}${esc(te(tenGod(dm, g)))}`).join('<br>'))}
+    ${row(L('纳音', 'Nayin'), p => esc(tn(nayin(p.gz))))}
     ${row(L('星运', 'Life stage'), p => esc(tn(changSheng(dm, p.zhi, s?.changShengSchool))))}
     ${row(L('神煞', 'Stars'), (p, k) => (ss[k] || []).map(x => `<span class="ss ${x.tone}" title="${esc(x.basis + L('：', ': ') + x.note)}">${esc(tn(x.name))}</span>`).join(' ') || '—')}
-    </tbody></table></div></details>`;
+    </tbody></table></div>`;
 }
 
 // explanation for one character of a chart

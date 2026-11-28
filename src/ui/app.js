@@ -36,6 +36,7 @@ function route({ keep = false } = {}) {
   const h = (location.hash || '#profiles').slice(1);
   let tab = 'profiles';
   delete ctx.id; delete ctx.editId;
+  if (!keep) ctx.ptab = null; // a chart opened fresh starts on 今年; a redraw keeps the tab
   if (h.startsWith('import=')) { tab = 'profiles'; renderImport(main, h.slice(7)); }
   else if (h.startsWith('p-')) { tab = 'profiles'; ctx.id = h.slice(2); renderPersonal(main, ctx); }
   else if (h.startsWith('edit-')) { tab = 'profiles'; ctx.editId = h.slice(5); renderProfiles(main, ctx); }
