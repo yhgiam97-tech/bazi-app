@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>八字命盘与合婚</title>
+<meta name="description" content="排八字、看流年、做合婚和择时，每条规则都公开出处。数据只存在你的浏览器里。">
+<meta name="theme-color" content="#b3212c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="八字命盘">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="#profiles"><span class="seal" aria-hidden="true">命</span><span>八字命盘</span></a>
+  <nav class="tabs" aria-label="主导航">
+    <a href="#profiles" data-tab="profiles">档案</a>
+    <a href="#pair" data-tab="pair">合婚</a>
+    <a href="#learn" data-tab="learn">学习</a>
+    <a href="#settings" data-tab="settings">设置</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="foot band">
+  <div class="wrap">
+    <p>排盘用 lunar-javascript；规则与出处见 <a href="https://github.com/yhgiam97-tech/bazi-app/blob/main/RULES.md" target="_blank" rel="noopener">RULES.md</a>。强弱、用神与评分为公开的启发式方法，仅供学习参考。数据只保存在本机浏览器。</p>
+  </div>
+</footer>
+<noscript><p class="band">需要开启 JavaScript。</p></noscript>
+<script src="vendor/lunar.js"></script>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
