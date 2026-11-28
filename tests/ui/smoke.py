@@ -2,7 +2,7 @@
 """UI smoke test: serves the repo locally and walks profiles → personal → pair → learn → settings
 at phone and desktop widths, light and dark. Uses the built-in fictional sample profiles.
 Set SHOTS=/some/dir to save screenshots."""
-import asyncio, os, sys, json, tempfile, threading, http.server, socketserver, functools
+import asyncio, re, os, sys, json, tempfile, threading, http.server, socketserver, functools
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,7 +23,18 @@ async def run_case(b, base, w, h, scheme, problems):
     async def no_hscroll(where):
         sw = await pg.evaluate('document.documentElement.scrollWidth')
         if sw > w + 1: problems.append(f'{tag} {where}: horizontal scroll {sw}>{w}')
-    await pg.goto(base + '/index.html#profiles'); await pg.wait_for_timeout(400)
+    # landing page: locked until the access password is entered
+    await pg.goto(base + '/index.html#profiles'); await pg.wait_for_selector('#gateForm')
+    await pg.wait_for_timeout(900); await no_hscroll('landing'); await shot('landing')
+    if await pg.locator('.tabs').is_visible(): problems.append(f'{tag} landing: tabs visible while locked')
+    await pg.fill('#gatePw', 'wrong-password'); await pg.click('#gateForm button'); await pg.wait_for_timeout(200)
+    if not (await pg.inner_text('#gateErr')).strip(): problems.append(f'{tag} landing: no error for a wrong password')
+    await pg.goto(base + '/index.html#pair'); await pg.wait_for_timeout(300)
+    if not await pg.locator('#gateForm').count(): problems.append(f'{tag} landing: #pair skipped the gate')
+    # unlock the way a correct password does (the hash is public in gate.js; the password is not in the repo)
+    gate_hash = re.search(r"GATE_HASH = '([0-9a-f]{64})'", open(os.path.join(ROOT, 'src/ui/gate.js')).read()).group(1)
+    await pg.evaluate(f"localStorage.setItem('bazi.access.v1', '{gate_hash}')")
+    await pg.goto(base + '/index.html#profiles'); await pg.reload(); await pg.wait_for_timeout(400)
     await pg.click('#sampleBtn'); await pg.wait_for_selector('.pcard')
     await no_hscroll('profiles'); await shot('profiles')
     await pg.click('.pcard a.btn'); await pg.wait_for_selector('.pillars')

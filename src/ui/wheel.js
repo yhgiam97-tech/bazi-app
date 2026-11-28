@@ -80,7 +80,7 @@ export function createWheel(host, { title = '地支盘' } = {}) {
       rotateTo(mark, 'mark', p.zhi);
       g.innerHTML = p.relations.map(r => relShape(r, 'per')).join('');
       drawIn(g, moved ? 380 : 60);
-      center.innerHTML = `<g class="w-ctext">${p.top ? `<text class="w-top" x="${C}" y="${C - 30}">${esc(p.top)}</text>` : ''}<text class="w-gz" x="${C}" y="${C + 4}">${esc(p.mid)}</text>${p.sub ? `<text class="w-sub" x="${C}" y="${C + 32}">${esc(p.sub)}</text>` : ''}</g>`;
+      center.innerHTML = `<g class="w-ctext">${p.top ? `<text class="w-top" x="${C}" y="${C - 34}">${esc(p.top)}</text>` : ''}<text class="w-gz" x="${C}" y="${C + 4}">${esc(p.mid)}</text>${p.sub ? `<text class="w-sub" x="${C}" y="${C + 42}">${esc(p.sub)}</text>` : ''}</g>`;
       svg.querySelectorAll('.w-ch').forEach(t => t.classList.toggle('cur', t.dataset.z === p.zhi));
     },
     setDayun(z) { rotateTo($g('.w-dayun'), 'dayun', z); },

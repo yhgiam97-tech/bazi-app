@@ -1,6 +1,7 @@
 // App shell: hash router and top navigation.
 import { renderProfiles, renderPersonal, renderPair, renderLearn, renderSettings } from './views.js';
 import { $, $$ } from './components.js';
+import { isUnlocked, renderGate } from './gate.js';
 
 const main = $('#main');
 // rerender() redraws the current screen after a setting changes and keeps the reader where they were;
@@ -41,8 +42,9 @@ for (const ev of ['change', 'click']) document.addEventListener(ev, e => { if (e
 const bar = $('.appbar');
 if (bar && 'ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--appbar-h', bar.offsetHeight + 'px')).observe(bar);
 
-window.addEventListener('hashchange', () => route());
-route();
+window.addEventListener('hashchange', () => { if (isUnlocked()) route(); });
+if (isUnlocked()) route();
+else renderGate(main, () => route());
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });

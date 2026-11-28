@@ -45,6 +45,10 @@ python3 tests/ui/smoke.py     # 界面冒烟测试：手机和桌面宽度，浅
 
 `tests/local/` 用来放个人命盘的对照测试，已被 git 忽略，不会上传。
 
+## 访问密码
+
+打开应用会先看到一个说明页，需要输入访问密码。密码由分享者另行告知，不写在仓库里，代码中只存它加盐后的 SHA-256。这是静态网站上的"软门槛"：可以挡住随手点开的访客，但代码是公开的，不能当作真正的保密手段。每台设备输入一次后会记住。
+
 ## 许可
 
 本项目代码的许可证还没有选定。`vendor/lunar.js` 来自 [6tail/lunar-javascript](https://github.com/6tail/lunar-javascript)，MIT 许可，见 `vendor/LICENSE-lunar-javascript.txt`。

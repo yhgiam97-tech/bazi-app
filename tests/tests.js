@@ -23,8 +23,8 @@ const S0 = { ...S, trueSolarTime: false };
 // ---- calendar anchors ----
 test('2000-01-01 is a 戊午 day', () => eq(buildChart(P('2000-01-01', '12:00'), S0).pillars.d.gz, '戊午'));
 test('1949-10-01 is a 甲子 day', () => eq(buildChart(P('1949-10-01', '12:00'), S0).pillars.d.gz, '甲子'));
-test('1995-03-08 (after 惊蛰) is in 己卯 month', () => eq(buildChart(P('1995-03-08', '12:00'), S0).pillars.m.gz, '己卯'));
-test('1995-03-04 (before 惊蛰) is in 戊寅 month', () => eq(buildChart(P('1995-03-04', '12:00'), S0).pillars.m.gz, '戊寅'));
+test('2000-03-07 (after 惊蛰) is in 己卯 month', () => eq(buildChart(P('2000-03-07', '12:00'), S0).pillars.m.gz, '己卯'));
+test('2000-03-03 (before 惊蛰) is in 戊寅 month', () => eq(buildChart(P('2000-03-03', '12:00'), S0).pillars.m.gz, '戊寅'));
 test('year changes at 立春, not 1 Jan', () => { eq(buildChart(P('2026-01-20', '12:00'), S0).pillars.y.gz, '乙巳'); eq(buildChart(P('2026-02-10', '12:00'), S0).pillars.y.gz, '丙午'); });
 test('流年 2026 丙午 · 2027 丁未 · 2028 戊申 · 2030 庚戌', () => eq([2026, 2027, 2028, 2030].map(yearGanZhi), ['丙午', '丁未', '戊申', '庚戌']));
 test('2027 has 12 节-months starting with 壬寅', () => { const m = monthsOfYear(2027); eq(m.length, 12); eq(m[0].gz, '壬寅'); eq(m[11].gz, '癸丑'); });

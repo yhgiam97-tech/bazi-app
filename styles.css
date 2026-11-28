@@ -252,6 +252,27 @@ table { border-collapse: collapse; }
   .xp-wheel { position: sticky; top: calc(var(--appbar-h, 56px) + 68px); }
 }
 
+/* ---------- landing & access gate ---------- */
+body.locked .tabs, body.locked .foot { display: none; }
+.gate { max-width: 1160px; margin: 0 auto; padding: clamp(20px, 4vw, 56px) max(5vw, 16px) 48px; }
+.gate-hero { display: grid; gap: 8px 56px; align-items: center; }
+.gate-wheel .wheel { max-width: 300px; }
+.gate .w-center text { stroke: var(--paper); }
+.gate h1 { font: 900 clamp(40px, 7vw, 64px)/1.1 var(--gz); letter-spacing: .04em; margin-bottom: 12px; }
+.gate-lede { font-size: 18px; line-height: 1.7; color: var(--mute); max-width: 26em; margin-bottom: 22px; }
+.gate-form { max-width: 26em; }
+.gate-form label { display: block; font-size: 14px; color: var(--mute); margin-bottom: 6px; }
+.gate-row { display: flex; gap: 8px; }
+.gate-row input { flex: 1; min-width: 0; font-size: 17px; height: 48px; line-height: 1.2; }
+.gate-row .btn { min-height: 48px; padding: 0 22px; }
+.gate-err { color: var(--bad); font-size: 14px; min-height: 1.5em; margin: 8px 0 0; }
+.gate-hint { font-size: 13px; color: var(--mute); margin: 0; }
+.gate-feats { list-style: none; padding: 0; margin: 40px 0 0; display: grid; gap: 0 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.gate-feats li { border-top: 2px solid var(--ink); padding: 12px 0 18px; font-size: 15px; line-height: 1.65; color: var(--mute); }
+.gate-feats b { display: block; font: 700 18px/1.4 var(--serif); color: var(--ink); margin-bottom: 4px; }
+.gate-note { font-size: 13px; color: var(--mute); margin-top: 8px; max-width: 46em; }
+@media (min-width: 860px) { .gate-hero { grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); } .gate-wheel .wheel { max-width: 400px; } }
+
 /* ---------- profiles ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 32px; margin: 18px 0; }
 .card.pcard { border: 0; border-top: 2px solid var(--ink); border-radius: 0; padding: 14px 0 22px; background: none; }
