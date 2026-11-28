@@ -10,7 +10,8 @@ const ctx = { cleanup: null, rerender: () => route({ keep: true }) };
 function route({ keep = false } = {}) {
   const y = window.scrollY;
   // the control that caused a rerender (a select, a button) stays at the same spot on screen and keeps focus
-  const act = keep && document.activeElement?.id ? document.activeElement : null;
+  const cand = [ctx.anchor, document.activeElement].find(el => el?.id && document.contains(el));
+  const act = keep ? cand : null;
   const actId = act?.id, actTop = act?.getBoundingClientRect().top;
   if (ctx.cleanup) { try { ctx.cleanup(); } catch { /* ignore */ } ctx.cleanup = null; }
   const h = (location.hash || '#profiles').slice(1);
@@ -32,6 +33,9 @@ function route({ keep = false } = {}) {
     main.focus({ preventScroll: true });
   }
 }
+
+// remember the last control the person touched, so a rerender can keep it in place
+for (const ev of ['change', 'click']) document.addEventListener(ev, e => { if (e.target?.id) ctx.anchor = e.target; }, true);
 
 // keep the sticky section bar right under the app bar, whatever height the app bar wraps to
 const bar = $('.appbar');

@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS as S } from '../src/core/config.js';
 import { CAI_KU, careerProfile, wealthProfile, canCarry } from '../src/core/career.js';
 import { summarize, STEM_IMAGE, WX_COLOR, WX_DIR } from '../src/core/summary.js';
 import { yearTable } from '../src/core/personal.js';
+import { explainRelation } from '../src/core/explain.js';
 
 const results = [];
 const test = (name, fn) => {
@@ -116,6 +117,21 @@ test('classical defaults: 乙刃在辰 (禄前一辰), 午未只合不化', () =
   const it = [{ key: 'a', char: '午', part: 'zhi', owner: 'A', col: 'y' }, { key: 'b', char: '未', part: 'zhi', owner: 'A', col: 'm' }];
   eq(findRelations(it, 'internal', S).find(r => r.type === '六合').name, '午未合');
   ok(ss && typeof ss === 'object');
+});
+
+test('relation notes: type meaning + 宫位, pair and single chart', () => {
+  const it = (owner, col, char) => ({ key: `${owner}-${col}-z`, char, part: 'zhi', owner, col, label: owner + col });
+  const both = findRelations([it('A', 'd', '未'), it('B', 'd', '子')], 'cross', S).find(r => r.type === '六害');
+  const t1 = explainRelation(both, { A: '甲', B: '乙' });
+  ok(t1.includes('相害') && t1.includes('两人的夫妻宫') && t1.includes('留意'), t1);
+  const one = findRelations([it('A', 'h', '辰'), it('B', 'm', '卯')], 'cross', S).find(r => r.type === '六害');
+  ok(explainRelation(one, { A: '甲', B: '乙' }).includes('子女和未来规划、父母家庭和生活圈'), explainRelation(one, { A: '甲', B: '乙' }));
+  const he = findRelations([it('A', 'y', '丑'), it('B', 'd', '子')], 'cross', S).find(r => r.type === '六合');
+  ok(explainRelation(he, { A: '甲', B: '乙' }).includes('乙的夫妻宫'), explainRelation(he, { A: '甲', B: '乙' }));
+  const self = findRelations([it('A', 'd', '寅'), it('A', 'y', '申')], 'internal', S).find(r => r.type === '六冲');
+  ok(explainRelation(self).includes('落在夫妻宫：感情和婚姻容易有波动'), explainRelation(self));
+  for (const r of findRelations([it('A', 'y', '寅'), it('B', 'm', '巳'), it('B', 'd', '申'), it('A', 'h', '子'), it('B', 'h', '卯')], 'cross', S))
+    ok(explainRelation(r, { A: '甲', B: '乙' }).length > 6, r.type + ' has no note');
 });
 
 // ---- 财富 / 事业 / summary (H-wealth, H-career, H-summary) ----

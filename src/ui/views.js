@@ -8,6 +8,7 @@ import { findRelations, sortRelations } from '../core/relations.js';
 import { GAN, ZHI, WX, WX_KEY, tenGod, tenGodZhi, GOD_MEANING, HIDDEN, wxOf, GAN_HE, GAN_CHONG, pairHas, ganWx, sheng, ke, nayin } from '../core/tables.js';
 import { DEFAULT_SETTINGS } from '../core/config.js';
 import { summarize } from '../core/summary.js';
+import { explainRelation } from '../core/explain.js';
 import { mountExplorer } from './explorer.js';
 import { createWheel, toWheelRel } from './wheel.js';
 import { store, newId, sanitize, CITIES, SAMPLES } from './store.js';
@@ -229,7 +230,7 @@ export function renderPersonal(root, ctx) {
           <p>藏干：${sp.palace.hidden.map(h => `${esc(h.g)}（${esc(h.god)}）`).join('、')}</p>
           <p class="note">夫妻宫被合，感情易动、易成；被冲、被害、被刑，易有变动或摩擦。</p></div>
         <div><h3>命局内部的关系</h3>
-          <ul class="rels">${A.internal.filter(r => !r.minor).map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)}${ruleLink(r.rule)}</li>`).join('') || '<li class="muted">没有明显的合冲刑害</li>'}</ul>
+          <ul class="rels">${A.internal.filter(r => !r.minor).map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)}${ruleLink(r.rule)}<span class="rx">${esc(explainRelation(r))}</span></li>`).join('') || '<li class="muted">没有明显的合冲刑害</li>'}</ul>
           ${A.internal.some(r => r.minor) ? `<details><summary>较弱的关系</summary><ul class="rels">${A.internal.filter(r => r.minor).map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)}</li>`).join('')}</ul></details>` : ''}</div>
       </div>
     </div></section>
@@ -286,6 +287,8 @@ export function renderPair(root, ctx) {
     const groups = groupRelations(pr.cross);
     const good = groups.filter(r => r.tone === 'good' && !r.minor), bad = groups.filter(r => r.tone !== 'good' && !r.minor), minor = groups.filter(r => r.minor);
     const gWhere = r => r.where.length > 1 ? `${r.where.length} 处：${r.where.join('；')}` : r.where[0];
+    const names = { A: A.label, B: B.label };
+    const relBtn = r => `<li><button type="button" data-rel="${groups.indexOf(r)}">${toneChip(r.tone, r.type)}<b>${esc(r.name)}</b>${r.where.length > 1 ? ` <span class="cnt">×${r.where.length}</span>` : ''}<br><small>${esc(gWhere(r))}</small><span class="rx">${esc(explainRelation(r, names))}</span></button></li>`;
     const opt = sel => list.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}（${p.gender === 'F' ? '女' : '男'}）</option>`).join('');
     root.innerHTML = `
     <section class="band top"><div class="wrap">
@@ -305,9 +308,9 @@ export function renderPair(root, ctx) {
       <h2>两盘之间：${good.length} 种加分关系，${bad.length} 种要注意</h2>
       <p class="sub">点一条，上方命盘会把相关的字框出来、连线加粗。<button type="button" class="linkbtn" id="toDiagram">回到命盘查看</button></p>
       <div class="grid2">
-        <div><h3>加分的关系</h3><ul class="rels btns">${good.map(r => `<li><button type="button" data-rel="${groups.indexOf(r)}">${toneChip(r.tone, r.type)}<b>${esc(r.name)}</b>${r.where.length > 1 ? ` <span class="cnt">×${r.where.length}</span>` : ''}<br><small>${esc(gWhere(r))}</small></button></li>`).join('') || '<li class="muted">没有</li>'}</ul></div>
-        <div><h3>要注意的关系</h3><ul class="rels btns">${bad.map(r => `<li><button type="button" data-rel="${groups.indexOf(r)}">${toneChip(r.tone, r.type)}<b>${esc(r.name)}</b>${r.where.length > 1 ? ` <span class="cnt">×${r.where.length}</span>` : ''}<br><small>${esc(gWhere(r))}</small></button></li>`).join('') || '<li class="muted">没有</li>'}</ul>
-        ${minor.length ? `<details><summary>较弱的关系（${minor.length}）</summary><ul class="rels">${minor.map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)} <small>${esc(gWhere(r))}</small></li>`).join('')}</ul></details>` : ''}</div>
+        <div><h3>加分的关系</h3><ul class="rels btns">${good.map(relBtn).join('') || '<li class="muted">没有</li>'}</ul></div>
+        <div><h3>要注意的关系</h3><ul class="rels btns">${bad.map(relBtn).join('') || '<li class="muted">没有</li>'}</ul>
+        ${minor.length ? `<details><summary>较弱的关系（${minor.length}）</summary><ul class="rels">${minor.map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)} <small>${esc(gWhere(r))}</small><span class="rx">${esc(explainRelation(r, names))}</span></li>`).join('')}</ul></details>` : ''}</div>
       </div>
     </div></section>
     <section class="band alt"><div class="wrap">
@@ -342,12 +345,15 @@ export function renderPair(root, ctx) {
       const cap = $('#capPair', root);
       if (ev.reset) cap.innerHTML = '<b>点任意一个字或一条连线</b><br>看它的五行、十神，以及两盘之间的关系。';
       else if (ev.key) cap.innerHTML = `<b>${esc(ev.key[0] === 'A' ? A.label : B.label)}</b> · ` + charOf(ev.key);
-      else if (ev.rel) cap.innerHTML = `<b>${esc(ev.rel.name)}</b> ${toneChip(ev.rel.tone, ev.rel.type)}<br>${esc(ev.rel.where ? gWhere(ev.rel) : relWhere(ev.rel))}　${ruleLink(ev.rel.rule)}`;
+      else if (ev.rel) cap.innerHTML = `<b>${esc(ev.rel.name)}</b> ${toneChip(ev.rel.tone, ev.rel.type)}<br>${esc(ev.rel.where ? gWhere(ev.rel) : relWhere(ev.rel))}　${ruleLink(ev.rel.rule)}<p>${esc(explainRelation(ev.rel, names))}</p>`;
     });
     ctx.cleanup = () => diag.disconnect && diag.disconnect();
     $$('[data-rel]', root).forEach(btn => btn.addEventListener('click', () => {
+      const top = btn.getBoundingClientRect().top;
       $$('[data-rel]', root).forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       diag.setRel(groups[+btn.dataset.rel]);
+      const moved = btn.getBoundingClientRect().top - top; // the caption above may have grown
+      if (Math.abs(moved) > 1) window.scrollBy({ top: moved, behavior: 'instant' });
     }));
     $('#toDiagram', root).addEventListener('click', () => $('#pair', root).scrollIntoView({ behavior: 'smooth', block: 'center' }));
     $('#pa', root).addEventListener('change', e => { store.ui.pairA = e.target.value; if (store.ui.pairB === e.target.value) delete store.ui.pairB; store.saveUi(); ctx.rerender(); });
