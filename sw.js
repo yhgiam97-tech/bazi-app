@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION when files change.
-const VERSION = 'bazi-v6';
+const VERSION = 'bazi-v7';
 const FILES = ['./', './index.html', './styles.css', './manifest.webmanifest', './vendor/lunar.js',
   './src/ui/app.js', './src/ui/views.js', './src/ui/components.js', './src/ui/store.js', './src/ui/wheel.js', './src/ui/explorer.js', './src/ui/gate.js', './src/ui/sheet.js', './src/core/share.js', './vendor/qrcode.mjs',
   './src/core/tables.js', './src/core/config.js', './src/core/calendar.js', './src/core/relations.js', './src/core/shensha.js',

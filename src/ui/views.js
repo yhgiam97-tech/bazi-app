@@ -1,6 +1,6 @@
 // All screens. Each render(root, ctx) fills root and wires its own events.
 import { buildChart, lunarToSolar, dayunAt } from '../core/calendar.js';
-import { analyzePerson, yearTable, ratePeriod } from '../core/personal.js';
+import { analyzePerson, yearTable, monthTable, ratePeriod } from '../core/personal.js';
 import { pairAnalysis } from '../core/match.js';
 import { jointYears, jointMonths, timingScore, stagePlan, yiJi, STAGES } from '../core/timing.js';
 import { personalPrompt, pairPrompt } from '../core/prompt.js';
@@ -46,7 +46,9 @@ export function renderProfiles(root, ctx) {
           <span class="chev">${ICON.chev}</span></a>
         <button type="button" class="iconbtn" data-more="${esc(p.id)}" aria-label="${esc(p.name)} 的更多操作">${ICON.more}</button>
       </li>`;
-    }).join('') : `<li class="empty"><p>还没有档案。新建一个，或者先加载两个虚构的示例看看效果。</p><button type="button" class="btn" id="sampleBtn">加载示例档案</button></li>`}</ul>
+    }).join('') : `<li class="welcome"><h2>先建一份自己的命盘</h2>
+      <ol class="steps"><li><b>建档案</b>名字、出生日期、时间和地点，一分钟填完。</li><li><b>看今年和每一年</b>运势、事业、财富、感情各有评分，每条都写明理由。</li><li><b>合婚或分享</b>两份档案放在一起看，或者扫码带到另一台设备。</li></ol>
+      <div class="actions"><button type="button" class="btn" id="startBtn">新建我的档案</button><button type="button" class="btn ghost" id="sampleBtn">先看示例</button></div></li>`}</ul>
     ${list.length >= 2 ? `<p class="next"><a class="btn ghost" href="#pair">选两份档案合婚</a></p>` : ''}
     <div class="io">
       ${list.length ? `<button type="button" class="btn ghost" id="shareAll">${ICON.share}分享全部到其他设备</button>` : ''}
@@ -54,7 +56,8 @@ export function renderProfiles(root, ctx) {
     </div>
   </section>`;
   const openForm = p => renderForm($('#formWrap', root), p, ctx);
-  if (editing || !list.length) openForm(editing || null);
+  if (editing) openForm(editing);
+  $('#startBtn', root)?.addEventListener('click', () => { $('.welcome', root).remove(); openForm(null); $('#formWrap', root).scrollIntoView({ behavior: 'smooth' }); });
   $('#newBtn', root).addEventListener('click', () => { openForm(null); $('#formWrap', root).scrollIntoView({ behavior: 'smooth' }); });
   $('#sampleBtn', root)?.addEventListener('click', () => { SAMPLES.forEach(p => store.upsert(sanitize(p))); ctx.rerender(); });
   $('#shareAll', root)?.addEventListener('click', () => shareProfiles(store.profiles, `全部 ${store.profiles.length} 份档案`));
@@ -82,29 +85,57 @@ function renderForm(wrap, p, ctx) {
   const [ly, lm, ld] = v.calendar === 'lunar' && v.date ? v.date.split('-').map(Number) : ['', '', ''];
   wrap.innerHTML = `<form class="card form" id="pform" novalidate>
     <h3>${p ? '编辑档案' : '新建档案'}</h3>
-    <div class="grid-f">
+    <div class="stepbar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="stepnum" id="fstepnum" aria-live="polite"></p>
+    <fieldset class="fs" data-step="1"><legend>这份档案是谁的？</legend><div class="grid-f">
       <label>名字<input id="f-name" maxlength="40" value="${esc(v.name)}" placeholder="例如：自己 / 对方的昵称" required></label>
       <div class="segf" role="radiogroup" aria-labelledby="lg-g"><span class="seglab" id="lg-g">性别</span><div class="segbtns">
         <label><input type="radio" name="g" value="M" ${v.gender !== 'F' ? 'checked' : ''}>男</label>
         <label><input type="radio" name="g" value="F" ${v.gender === 'F' ? 'checked' : ''}>女</label></div></div>
+    </div></fieldset>
+    <fieldset class="fs" data-step="2"><legend>哪天出生？</legend><div class="grid-f">
       <div class="segf" role="radiogroup" aria-labelledby="lg-c"><span class="seglab" id="lg-c">历法</span><div class="segbtns">
         <label><input type="radio" name="cal" value="solar" ${v.calendar !== 'lunar' ? 'checked' : ''}>公历</label>
         <label><input type="radio" name="cal" value="lunar" ${v.calendar === 'lunar' ? 'checked' : ''}>农历</label></div></div>
       <label class="solar-only">出生日期<input type="date" id="f-date" value="${v.calendar !== 'lunar' ? esc(v.date) : ''}" min="1900-01-01" max="2100-12-31"></label>
       <div class="lunar-only lunar-row"><label>农历年<input type="number" id="f-ly" value="${ly}" min="1900" max="2100" inputmode="numeric"></label><label>月<input type="number" id="f-lm" value="${lm}" min="1" max="12" inputmode="numeric"></label><label>日<input type="number" id="f-ld" value="${ld}" min="1" max="30" inputmode="numeric"></label><label class="inline"><input type="checkbox" id="f-leap" ${v.leap ? 'checked' : ''}>闰月</label></div>
+    </div></fieldset>
+    <fieldset class="fs" data-step="3"><legend>几点出生？</legend><div class="grid-f">
       <label>出生时间<input type="time" id="f-time" value="${esc(v.time)}"></label>
       <label class="inline"><input type="checkbox" id="f-unk" ${v.time ? '' : (p ? 'checked' : '')}>时辰未知</label>
+    </div><p class="hint">不知道时辰也可以排，只是少了时柱。</p></fieldset>
+    <fieldset class="fs" data-step="4"><legend>在哪里出生？</legend><div class="grid-f">
       <label>出生地<select id="f-city"><option value="">选择城市（用于真太阳时）</option>${CITIES.map(c => `<option value="${esc(c[0])}" ${v.place.name === c[0] ? 'selected' : ''}>${esc(c[0])}</option>`).join('')}<option value="__custom" ${v.place.name && !CITIES.some(c => c[0] === v.place.name) ? 'selected' : ''}>其他（手动填经度）</option></select></label>
       <label>经度（东经为正）<input type="number" id="f-lon" step="0.01" min="-180" max="180" value="${v.place.lon}" placeholder="例如 101.69"></label>
       <label>出生时的时区（UTC±）<input type="number" id="f-tz" step="0.5" min="-12" max="14" value="${v.place.tz}"></label>
       <label class="inline"><input type="checkbox" id="f-dst" ${v.place.dst ? 'checked' : ''}>出生时实行夏令时</label>
     </div>
-    <p class="hint">时区要填<b>出生当时</b>的：例如马来西亚半岛 1982 年以前是 UTC+7.5，中国 1986–1991 年夏季有夏令时。</p>
+    <p class="hint">时区要填<b>出生当时</b>的：例如马来西亚半岛 1982 年以前是 UTC+7.5，中国 1986–1991 年夏季有夏令时。</p></fieldset>
     <div class="preview" id="fprev" aria-live="polite"></div>
     <p class="formerr" id="ferr" role="alert"></p>
-    <div class="actions"><button type="submit" class="btn">保存</button><button type="button" class="btn ghost" id="fcancel">取消</button></div>
+    <div class="actions"><button type="button" class="btn ghost" id="fback">上一步</button><button type="button" class="btn" id="fnext">下一步</button><button type="submit" class="btn" id="fsave">保存</button><button type="button" class="btn ghost" id="fcancel">取消</button></div>
   </form>`;
   const f = $('#pform', wrap);
+  // phones, new profile: one question per screen (fields stay in the DOM, so the same code reads them)
+  const stepper = !p && matchMedia('(max-width: 719px)').matches;
+  let step = 1;
+  const show = n => {
+    step = n;
+    f.classList.toggle('stepper', stepper); f.dataset.step = n;
+    if (!stepper) return;
+    $$('.fs', f).forEach(x => x.classList.toggle('cur', +x.dataset.step === n));
+    $$('.stepbar i', f).forEach((x, i) => x.classList.toggle('on', i < n));
+    $('#fstepnum', f).textContent = `第 ${n} 步，共 4 步`;
+    $('#ferr', f).textContent = '';
+    $('.fs.cur input, .fs.cur select', f)?.focus({ preventScroll: true });
+  };
+  const stepOk = n => {
+    if (n === 2 && !preview()) { $('#ferr', f).textContent = $('#ferr', f).textContent || '请先填好出生日期。'; return false; }
+    if (n === 3 && !$('#f-unk', f).checked && !$('#f-time', f).value) { $('#ferr', f).textContent = '请填出生时间，或勾选"时辰未知"。'; return false; }
+    return true;
+  };
+  $('#fnext', f).addEventListener('click', () => { if (stepOk(step)) show(Math.min(4, step + 1)); });
+  $('#fback', f).addEventListener('click', () => show(Math.max(1, step - 1)));
   const syncCal = () => { const lunar = $('input[name=cal]:checked', f).value === 'lunar'; f.classList.toggle('is-lunar', lunar); };
   const syncUnk = () => { $('#f-time', f).disabled = $('#f-unk', f).checked; };
   const read = () => {
@@ -144,13 +175,14 @@ function renderForm(wrap, p, ctx) {
   $('#fcancel', f).addEventListener('click', () => { wrap.innerHTML = ''; if (ctx.editId) location.hash = '#profiles'; });
   f.addEventListener('submit', e => {
     e.preventDefault();
+    if (stepper && step < 4) { if (stepOk(step)) show(step + 1); return; }
     const p2 = preview();
     if (!p2) { $('#ferr', f).textContent = $('#ferr', f).textContent || '请先填好出生日期。'; return; }
     if (!$('#f-unk', f).checked && !$('#f-time', f).value) { $('#ferr', f).textContent = '请填出生时间，或勾选"时辰未知"。'; return; }
     store.upsert(p2);
     location.hash = '#p-' + p2.id;
   });
-  syncCal(); syncUnk(); preview();
+  syncCal(); syncUnk(); preview(); show(1);
 }
 
 // ============ 个人 ============
@@ -178,6 +210,7 @@ export function renderPersonal(root, ctx) {
           <a class="iconbtn" href="#edit-${esc(p.id)}" aria-label="编辑档案">${ICON.edit}</a>
           <button type="button" class="btn sm" id="copyP">复制给 Claude</button></div>
         <p class="lede"><span>${p.gender === 'F' ? '女' : '男'}</span><span>${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)} ${esc(p.time || '')}</span><span>${fmtPlace(p)}</span><span>${esc(solar)}</span></p></header>
+      ${todayCard(A, ahead.find(r => r.year === THIS_YEAR))}
       ${pillarCards(A, 'A', { settings: S() })}
       <div class="cap" id="capP" aria-live="polite">${charInfo(A, 'A-d-g')}<p class="muted">点任意一个干支，看它的五行、十神、藏干和神煞。</p></div>
       <p class="muted small">胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? `，命宫 ${esc(c.extra.mingGong)}` : ''}；出生后 ${c.yun.years} 年 ${c.yun.months} 个月起运${c.yun.approx ? '（时辰未知，约数）' : ''}</p>
@@ -277,6 +310,37 @@ export function renderPersonal(root, ctx) {
   }, root);
 }
 const ratePeriodSafe = (A, gz) => ratePeriod(A, gz, S(), { kind: 'dayun' });
+
+// 今年 / 本月 at a glance (dashboard card). Plain words first, numbers second.
+const VERDICT = { 利: '今年整体顺，适合主动推进', 平: '今年整体平稳，按部就班就好', 忌: '今年整体偏紧，稳中求进，多留余地' };
+function currentMonth(A) {
+  const now = new Date(), key = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  const ms = [...monthTable(A, THIS_YEAR - 1, S()), ...monthTable(A, THIS_YEAR, S())];
+  let cur = null;
+  for (const m of ms) if (m.startYear * 10000 + m.startMonth * 100 + m.startDay <= key) cur = m;
+  return cur;
+}
+function todayCard(A, yr) {
+  if (!yr) return '';
+  const dims = Object.entries(DIM_NAMES).map(([k, name]) => {
+    const v = yr[k], why = yr.reasons.filter(x => x.dim === { fortune: 'f', career: 'c', wealth: 'w', romance: 'r' }[k] && x.delta).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
+    return { k, name, v, why: why ? why.text : '没有特别的作用' };
+  });
+  const best = dims.filter(d => d.k !== 'fortune' && d.v.score >= 1).sort((a, b) => b.v.score - a.v.score)[0];
+  const m = currentMonth(A);
+  const tone = l => ({ 利: 'good', 旺: 'good', 忌: 'bad', 扰: 'bad' }[l] || 'mid');
+  return `<section class="nowcard" aria-label="今年和本月">
+    <div class="today-head"><div><span class="today-k">今年</span><b class="today-gz"><span class="${wxClass(yr.gz[0])}">${yr.gz[0]}</span><span class="${wxClass(yr.gz[1])}">${yr.gz[1]}</span></b><span class="today-y">${yr.year}</span></div>
+      <button type="button" class="btn ghost sm" data-goto="${yr.year}">看流年</button></div>
+    <p class="today-v">${VERDICT[yr.fortune.label] || VERDICT['平']}${best ? `；${best.name}是今年最好的一项` : ''}。</p>
+    <div class="tiles">${dims.map(d => `<button type="button" class="tile ${tone(d.v.label)}" data-goto="${yr.year}">
+      <span class="tl">${d.name}</span><span class="tv">${esc(d.v.label)}</span>
+      <span class="meter2" aria-hidden="true"><i class="${tone(d.v.label)}${d.v.score < 0 ? ' neg' : ''}" style="--w:${(Math.min(Math.abs(d.v.score), 3) / 6).toFixed(3)}"></i></span>
+      <span class="tw">${esc(d.why)}</span></button>`).join('')}</div>
+    ${m ? `<div class="today-m"><span class="today-k">本月</span><b class="${wxClass(m.gz[0])}">${m.gz[0]}</b><b class="${wxClass(m.gz[1])}">${m.gz[1]}</b><small>${m.startMonth}/${m.startDay} 起</small>
+      <span class="today-mr">${Object.entries(DIM_NAMES).map(([k, n]) => `<span class="dimc"><span class="dn">${n}</span>${rateChip(m[k].label)}</span>`).join('')}</span></div>` : ''}
+  </section>`;
+}
 
 // ============ 合婚 ============
 export function renderPair(root, ctx) {

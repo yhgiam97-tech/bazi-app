@@ -38,6 +38,7 @@ async def run_case(b, base, w, h, scheme, problems):
     await pg.click('#sampleBtn'); await pg.wait_for_selector('.prow')
     await no_hscroll('profiles'); await shot('profiles')
     await pg.click('.prow-main >> nth=0'); await pg.wait_for_selector('.pcards')
+    if not await pg.locator('.nowcard .tile').count(): problems.append(f'{tag} personal: no 今年 card')
     await pg.click('.pcards .ch >> nth=1'); await pg.wait_for_timeout(100)
     await pg.wait_for_selector('.wheel .w-mark circle')
     # explorer: tap a year, the wheel marker and detail follow; drag across the strip
@@ -77,8 +78,18 @@ async def run_case(b, base, w, h, scheme, problems):
     await pg.goto(base + '/index.html#settings'); await pg.wait_for_selector('#sform'); await no_hscroll('settings'); await shot('settings')
     # new-profile form with lunar date and unknown hour
     await pg.goto(base + '/index.html#profiles'); await pg.click('#newBtn')
-    await pg.fill('#f-name', '测试'); await pg.check('input[name=cal][value=lunar]')
-    await pg.fill('#f-ly', '1990'); await pg.fill('#f-lm', '8'); await pg.fill('#f-ld', '15'); await pg.check('#f-unk')
+    stepper = await pg.locator('#fnext').is_visible()   # phones: one question per screen
+    await pg.fill('#f-name', '测试')
+    if stepper:
+        await pg.click('#fnext'); await pg.wait_for_timeout(100)
+        await pg.click('#fnext'); await pg.wait_for_timeout(100)
+        if not (await pg.inner_text('#ferr')).strip(): problems.append(f'{tag} stepper: no error when the date is missing')
+    await pg.check('input[name=cal][value=lunar]')
+    await pg.fill('#f-ly', '1990'); await pg.fill('#f-lm', '8'); await pg.fill('#f-ld', '15')
+    if stepper: await pg.click('#fnext'); await pg.wait_for_timeout(100)
+    await pg.check('#f-unk')
+    if stepper: await pg.click('#fnext'); await pg.wait_for_timeout(100)
+    if stepper and await pg.locator('#f-city').is_hidden(): problems.append(f'{tag} stepper: did not reach the last step')
     await pg.wait_for_timeout(200)
     prev = await pg.inner_text('#fprev')
     if '只排三柱' not in prev: problems.append(f'{tag} form preview: {prev!r}')
