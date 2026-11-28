@@ -48,7 +48,7 @@ RULES.md                   规则与出处
 
 ```
 python3 tests/run.py          # 单元测试
-python3 tests/ui/smoke.py     # 界面冒烟测试：手机和桌面宽度，浅色和深色
+python3 tests/ui/smoke.py     # 界面冒烟测试：手机和桌面宽度，浅色和深色，外观切换
 ```
 
 `tests/local/` 用来放个人命盘的对照测试，已被 git 忽略，不会上传。

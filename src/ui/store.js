@@ -1,7 +1,7 @@
 // Profiles and settings live only in this browser (localStorage). Export/import as JSON.
 import { DEFAULT_SETTINGS } from '../core/config.js';
 
-const KEY_P = 'bazi.profiles.v1', KEY_S = 'bazi.settings.v1', KEY_UI = 'bazi.ui.v1', KEY_L = 'bazi.lang.v1';
+const KEY_P = 'bazi.profiles.v1', KEY_S = 'bazi.settings.v1', KEY_UI = 'bazi.ui.v1', KEY_L = 'bazi.lang.v1', KEY_T = 'bazi.theme.v1';
 const read = (k, fallback) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
@@ -11,6 +11,9 @@ export const store = {
   ui: read(KEY_UI, {}),
   // language is kept apart from the settings, so "恢复默认" doesn't switch it back
   lang: (() => { try { return localStorage.getItem(KEY_L) === 'en' ? 'en' : 'zh'; } catch { return 'zh'; } })(),
+  // 外观: 'system' | 'light' | 'dark', also kept apart from the settings
+  theme: (() => { try { const t = localStorage.getItem(KEY_T); return t === 'light' || t === 'dark' ? t : 'system'; } catch { return 'system'; } })(),
+  saveTheme(t) { this.theme = t === 'light' || t === 'dark' ? t : 'system'; try { localStorage.setItem(KEY_T, this.theme); } catch { /* private mode */ } },
   saveLang(l) { this.lang = l === 'en' ? 'en' : 'zh'; try { localStorage.setItem(KEY_L, this.lang); } catch { /* private mode */ } },
   saveProfiles() { return write(KEY_P, this.profiles); },
   saveSettings() { return write(KEY_S, this.settings); },

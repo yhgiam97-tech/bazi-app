@@ -260,6 +260,34 @@ async def english_case(p, base, problems):
         await ctx.close()
     await b.close()
 
+async def theme_case(p, base, problems):
+    """外观: fixed light/dark override the system, survive a reload, and 跟随系统 follows a live system change."""
+    b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+    ctx = await b.new_context(viewport={'width': 390, 'height': 844}, color_scheme='light'); pg = await ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    gate_hash = re.search(r"GATE_HASH = '([0-9a-f]{64})'", open(os.path.join(ROOT, 'src/ui/gate.js')).read()).group(1)
+    await pg.goto(base + '/index.html#settings'); await pg.evaluate(f"localStorage.setItem('bazi.access.v1', '{gate_hash}')")
+    await pg.reload(); await pg.wait_for_selector('#sform')
+    state = lambda: pg.evaluate("[document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, document.querySelector('meta[name=theme-color]').content]")
+    if (await state())[0] != 'light': problems.append('theme: system light did not start light')
+    await pg.click('[data-theme-pick=dark]'); await pg.wait_for_timeout(200)
+    t, bg, meta = await state()
+    if t != 'dark' or bg != 'rgb(22, 23, 26)' or meta != '#16171a': problems.append(f'theme: 深色 not applied ({t}, {bg}, {meta})')
+    if await pg.get_attribute('[data-theme-pick=dark]', 'aria-checked') != 'true': problems.append('theme: 深色 button not marked')
+    await pg.reload(); await pg.wait_for_selector('#sform')
+    if (await state())[0] != 'dark': problems.append('theme: 深色 lost after reload')
+    await pg.click('[data-theme-pick=system]'); await pg.wait_for_timeout(200)
+    if (await state())[0] != 'light': problems.append('theme: 跟随系统 did not go back to light')
+    await pg.emulate_media(color_scheme='dark'); await pg.wait_for_timeout(200)
+    if (await state())[0] != 'dark': problems.append('theme: 跟随系统 did not follow a live switch to dark')
+    await pg.click('[data-theme-pick=light]'); await pg.wait_for_timeout(200)
+    t, bg, _ = await state()
+    if t != 'light' or bg != 'rgb(255, 255, 255)': problems.append(f'theme: 浅色 did not override a dark system ({t}, {bg})')
+    if await pg.evaluate("localStorage.getItem('bazi.theme.v1')") != 'light': problems.append('theme: choice not saved')
+    if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'theme-settings.png'))
+    for e in errs: problems.append(f'theme page error: {e}')
+    await ctx.close(); await b.close()
+
 async def main():
     handler = functools.partial(Quiet, directory=ROOT)
     httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
@@ -273,6 +301,7 @@ async def main():
         await b.close()
         await scan_camera_case(p, base, problems)
         await english_case(p, base, problems)
+        await theme_case(p, base, problems)
     httpd.shutdown()
     print('\n'.join(problems) if problems else 'UI smoke: all checks passed')
     sys.exit(1 if problems else 0)

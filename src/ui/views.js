@@ -601,14 +601,18 @@ const terms = () => TERMS.map(t => (isEn() ? [t[2], t[3]] : [t[0], t[1]]));
 export function renderSettings(root, ctx) {
   const s = S();
   const opt = (id, cur, list) => `<select id="${id}">${list.map(([v, zh, en]) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(L(zh, en))}</option>`).join('')}</select>`;
-  const lang = getLang();
+  const lang = getLang(), theme = store.theme;
   root.innerHTML = `<section class="band"><div class="wrap">
-    <header class="ph"><h1>${L('设置', 'Settings')}</h1><p>${L('语言、流派选择与参数。', 'Language, school variants and options.')}</p></header>
+    <header class="ph"><h1>${L('设置', 'Settings')}</h1><p>${L('语言、外观、流派选择与参数。', 'Language, appearance, school variants and options.')}</p></header>
     <div class="card langcard" role="radiogroup" aria-labelledby="langlab"><h3 id="langlab">语言 · Language</h3>
       <div class="segbtns">
         <button type="button" class="seg-l" role="radio" aria-checked="${lang === 'zh'}" data-lang="zh" lang="zh-CN">中文</button>
         <button type="button" class="seg-l" role="radio" aria-checked="${lang === 'en'}" data-lang="en" lang="en">English</button></div>
       <p class="note">${L('切换后整个应用都会换成所选语言。英文模式下，八字术语会同时显示中文。', 'The whole app switches at once. In English, Bazi terms are shown with their Chinese.')}</p></div>
+    <div class="card langcard" role="radiogroup" aria-labelledby="themelab"><h3 id="themelab">${L('外观', 'Appearance')}</h3>
+      <div class="segbtns">${[['system', '跟随系统', 'System'], ['light', '浅色', 'Light'], ['dark', '深色', 'Dark']].map(([v, zh, en]) =>
+        `<button type="button" class="seg-l" role="radio" aria-checked="${theme === v}" data-theme-pick="${v}">${L(zh, en)}</button>`).join('')}</div>
+      <p class="note">${L('跟随系统：设备换深浅色时，应用一起换。', 'System: the app follows your phone or computer when it switches between light and dark.')}</p></div>
     <p class="sub">${L(`各家说法不一的地方，都放在这里让你选。每一项的出处见 <a href="${RULES_URL}" target="_blank" rel="noopener">RULES.md</a>。默认值取有两个以上出处支持的说法；与常见排盘网站不同的地方，在 RULES.md 里有说明。`,
       `Where schools disagree, you choose here. The sources for each option are in <a href="${RULES_URL}" target="_blank" rel="noopener">RULES.md</a> (Chinese). Defaults follow the reading backed by at least two sources; where they differ from common charting sites, RULES.md says why.`)}</p>
     <form class="card form settings" id="sform">
@@ -634,6 +638,7 @@ export function renderSettings(root, ctx) {
       'The calendar uses <a href="https://github.com/6tail/lunar-javascript" target="_blank" rel="noopener">lunar-javascript</a> (MIT). Strength, useful elements and all scores are open heuristic rules, not quotations from the classics, and are for learning only. Bazi matching is a traditional reference; how you actually get along matters more.')}</p></div>
   </div></section>`;
   $$('[data-lang]', root).forEach(b => b.addEventListener('click', () => { if (b.dataset.lang !== getLang()) ctx.setLang(b.dataset.lang); }));
+  $$('[data-theme-pick]', root).forEach(b => b.addEventListener('click', () => { if (b.dataset.themePick !== store.theme) ctx.setTheme(b.dataset.themePick); }));
   $('#sform', root).addEventListener('submit', e => {
     e.preventDefault();
     const g = id => $('#' + id, root);

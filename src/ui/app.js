@@ -9,7 +9,7 @@ import { setLang, L } from '../core/i18n.js';
 const main = $('#main');
 // rerender() redraws the current screen after a setting changes and keeps the reader where they were;
 // only a real navigation (hash change) goes back to the top.
-const ctx = { cleanup: null, rerender: () => route({ keep: true }), setLang: l => { applyLang(l); route({ keep: true }); } };
+const ctx = { cleanup: null, rerender: () => route({ keep: true }), setLang: l => { applyLang(l); route({ keep: true }); }, setTheme: t => { applyTheme(t); route({ keep: true }); } };
 
 // language: the screens are rebuilt in the new language; the fixed page chrome is relabelled here
 const NAV = { profiles: ['命盘', 'Charts'], pair: ['合婚', 'Match'], learn: ['学习', 'Learn'], settings: ['设置', 'Settings'] };
@@ -25,6 +25,17 @@ export function applyLang(l) {
     'Calendar by lunar-javascript. Rules and their sources are in <a href="https://github.com/yhgiam97-tech/bazi-app/blob/main/RULES.md" target="_blank" rel="noopener">RULES.md</a> (Chinese). Strength, useful elements and the scores are open heuristics, for learning only. Your data stays in this browser.');
 }
 applyLang();
+
+// 外观: the resolved theme lives on <html data-theme>; the browser bar colour follows it
+const darkMq = window.matchMedia?.('(prefers-color-scheme: dark)');
+export function applyTheme(t) {
+  if (t) store.saveTheme(t);
+  const dark = store.theme === 'dark' || (store.theme === 'system' && !!darkMq?.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $$('meta[name=theme-color]').forEach(m => { m.removeAttribute('media'); m.content = dark ? '#16171a' : '#ffffff'; });
+}
+darkMq?.addEventListener?.('change', () => { if (store.theme === 'system') applyTheme(); });
+applyTheme();
 
 function route({ keep = false } = {}) {
   const y = window.scrollY;

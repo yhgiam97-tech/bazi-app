@@ -8,7 +8,7 @@
            Sections that need room (the 流年 explorer) switch on their own width with container queries */
 @font-face { font-family: "Ganzhi"; src: url("fonts/ganzhi-serif-black.woff") format("woff"); font-weight: 100 900; font-display: swap; }
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --paper: #ffffff; --soft: #f5f4f1; --raise: #ffffff; --ink: #1c1a17; --mute: #69645c; --line: #e8e4dd;
   --seal: #b8242b; --seal-ink: #ffffff;
   --face: #f1dfa9; --face-line: #c9a54c; --face-ink: #8f7c4d;
@@ -23,15 +23,16 @@
   --r: 12px; --r-lg: 18px;
   --shadow: 0 1px 2px rgba(28, 26, 23, .06), 0 8px 24px rgba(28, 26, 23, .06);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #16171a; --soft: #1e1f23; --raise: #222428; --ink: #eeeae3; --mute: #a49f96; --line: #2f3136; --seal: #d0434a;
-    --face: #3b3320; --face-line: #9a8040; --face-ink: #b9a678;
-    --wood: #30a273; --fire: #e6544f; --earth: #c19527; --metal: #aeb3c2; --water: #4f84ef;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
-    --good: #3ab08a; --bad: #e9594d; --mid: #8a857d;
-    --tab-pill: color-mix(in srgb, var(--seal) 26%, var(--soft)); --tab-ink: #f4a8a3;
-  }
+/* dark: index.html sets data-theme on <html> before the first paint, from 设置 → 外观
+   (follow the system, or always light / dark), so the page never flashes the wrong colours */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #16171a; --soft: #1e1f23; --raise: #222428; --ink: #eeeae3; --mute: #a49f96; --line: #2f3136; --seal: #d0434a;
+  --face: #3b3320; --face-line: #9a8040; --face-ink: #b9a678;
+  --wood: #30a273; --fire: #e6544f; --earth: #c19527; --metal: #aeb3c2; --water: #4f84ef;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+  --good: #3ab08a; --bad: #e9594d; --mid: #8a857d;
+  --tab-pill: color-mix(in srgb, var(--seal) 26%, var(--soft)); --tab-ink: #f4a8a3;
 }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: calc(var(--appbar-h, 0px) + 60px); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -404,9 +405,10 @@ body.locked .foot { display: none; }
 .gate-lang, .langcard .segbtns { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--raise); }
 .gate-lang { display: flex; width: max-content; margin: -6px 0 10px auto; }
 .gate-lang button, .langcard .seg-l { all: unset; box-sizing: border-box; cursor: pointer; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; color: var(--mute); display: inline-flex; align-items: center; }
-.gate-lang button[aria-checked=true], .langcard .seg-l[aria-checked=true] { background: var(--ink); color: var(--paper); }
+.gate-lang button[aria-checked=true], .langcard .seg-l[aria-checked=true] { background: var(--tab-pill); color: var(--tab-ink); font-weight: 600; }
 .gate-lang button:focus-visible, .langcard .seg-l:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .langcard { margin-bottom: 14px; max-width: 720px; }
+.langcard .segbtns { flex-wrap: wrap; }
 .langcard h3 { margin: 0 0 10px; }
 .langcard .seg-l { min-height: 40px; padding: 0 18px; font-size: 15px; }
 .gate-hero { display: grid; gap: 8px 56px; align-items: center; }
