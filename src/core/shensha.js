@@ -1,6 +1,7 @@
 // 神煞 used in relationship reading. Each entry names its basis and its RULES.md id.
 // verified:false entries are hidden unless settings.showUnverified is on.
 import { GAN, ZHI, gi, zi, HIDDEN, xunKong, LIUHE, GAN_HE } from './tables.js';
+import { L } from './i18n.js';
 
 const groupOf = z => ['申子辰', '寅午戌', '巳酉丑', '亥卯未'].find(s => s.includes(z));
 const byGroup = (z, map) => map[groupOf(z)];
@@ -41,26 +42,26 @@ const SHILING = ['甲辰', '乙亥', '丙辰', '丁酉', '戊午', '庚戌', '�
 const tianyi_month = mz => ZHI[(zi(mz) - 1 + 12) % 12]; // 天医: month branch minus one
 
 export const SHENSHA_INFO = {
-  天乙贵人: { rule: 'R-ss-tianyi', tone: 'good', note: '贵人相助、逢凶化吉' },
-  天德贵人: { rule: 'R-ss-tiande', tone: 'good', note: '福德，化解凶煞' },
-  天德合: { rule: 'R-ss-tiande', tone: 'good', note: '天德之合，力稍减' },
-  月德贵人: { rule: 'R-ss-yuede', tone: 'good', note: '福德，性情温厚' },
-  月德合: { rule: 'R-ss-yuede', tone: 'good', note: '月德之合' },
-  驿马: { rule: 'R-ss-yima', tone: 'mid', note: '走动、迁移、变动' },
-  桃花: { rule: 'R-ss-taohua', tone: 'love', note: '异性缘、魅力（咸池）' },
-  红鸾: { rule: 'R-ss-hongluan', tone: 'love', note: '婚恋喜事之星' },
-  天喜: { rule: 'R-ss-hongluan', tone: 'love', note: '喜庆、婚育' },
-  孤辰: { rule: 'R-ss-guchen', tone: 'bad', note: '孤独、感情上偏冷' },
-  寡宿: { rule: 'R-ss-guchen', tone: 'bad', note: '孤独、感情上偏冷' },
-  羊刃: { rule: 'R-ss-yangren', tone: 'bad', note: '刚烈、冲动、易伤' },
-  飞刃: { rule: 'R-ss-yangren', tone: 'bad', note: '冲羊刃，意外与冲突' },
-  金舆: { rule: 'R-ss-jinyu', tone: 'good', note: '车马、福禄，配偶助力' },
-  亡神: { rule: 'R-ss-wangshen', tone: 'bad', note: '心机、内耗、失物' },
-  劫煞: { rule: 'R-ss-wangshen', tone: 'bad', note: '外来损耗、竞争' },
-  阴错阳差: { rule: 'R-ss-yincuo', tone: 'bad', note: '婚姻易有波折、阴差阳错' },
-  空亡: { rule: 'R-kongwang', tone: 'mid', note: '落空、力量减弱' },
-  十灵: { rule: 'R-ss-unverified', tone: 'good', note: '灵感、慈心（来源未核实）', unverified: true },
-  天医: { rule: 'R-ss-unverified', tone: 'good', note: '医药、疗愈（来源未核实）', unverified: true },
+  天乙贵人: { rule: 'R-ss-tianyi', tone: 'good', note: '贵人相助、逢凶化吉', noteEn: 'help from benefactors; trouble tends to turn out well' },
+  天德贵人: { rule: 'R-ss-tiande', tone: 'good', note: '福德，化解凶煞', noteEn: 'blessing that softens harmful stars' },
+  天德合: { rule: 'R-ss-tiande', tone: 'good', note: '天德之合，力稍减', noteEn: 'combination of Heavenly Virtue; a little weaker' },
+  月德贵人: { rule: 'R-ss-yuede', tone: 'good', note: '福德，性情温厚', noteEn: 'blessing; a warm, kind temperament' },
+  月德合: { rule: 'R-ss-yuede', tone: 'good', note: '月德之合', noteEn: 'combination of Monthly Virtue' },
+  驿马: { rule: 'R-ss-yima', tone: 'mid', note: '走动、迁移、变动', noteEn: 'travel, moving, change' },
+  桃花: { rule: 'R-ss-taohua', tone: 'love', note: '异性缘、魅力（咸池）', noteEn: 'charm and romantic attraction (咸池)' },
+  红鸾: { rule: 'R-ss-hongluan', tone: 'love', note: '婚恋喜事之星', noteEn: 'star of romance and weddings' },
+  天喜: { rule: 'R-ss-hongluan', tone: 'love', note: '喜庆、婚育', noteEn: 'celebrations, marriage and children' },
+  孤辰: { rule: 'R-ss-guchen', tone: 'bad', note: '孤独、感情上偏冷', noteEn: 'solitude; cool in relationships' },
+  寡宿: { rule: 'R-ss-guchen', tone: 'bad', note: '孤独、感情上偏冷', noteEn: 'solitude; cool in relationships' },
+  羊刃: { rule: 'R-ss-yangren', tone: 'bad', note: '刚烈、冲动、易伤', noteEn: 'fierce, impulsive, prone to injury' },
+  飞刃: { rule: 'R-ss-yangren', tone: 'bad', note: '冲羊刃，意外与冲突', noteEn: 'clashes the Goat Blade: accidents and conflict' },
+  金舆: { rule: 'R-ss-jinyu', tone: 'good', note: '车马、福禄，配偶助力', noteEn: 'vehicles and comfort; help from a partner' },
+  亡神: { rule: 'R-ss-wangshen', tone: 'bad', note: '心机、内耗、失物', noteEn: 'scheming, inner strain, losing things' },
+  劫煞: { rule: 'R-ss-wangshen', tone: 'bad', note: '外来损耗、竞争', noteEn: 'losses from outside, competition' },
+  阴错阳差: { rule: 'R-ss-yincuo', tone: 'bad', note: '婚姻易有波折、阴差阳错', noteEn: 'marriage prone to twists and mix-ups' },
+  空亡: { rule: 'R-kongwang', tone: 'mid', note: '落空、力量减弱', noteEn: 'emptiness; weakened strength' },
+  十灵: { rule: 'R-ss-unverified', tone: 'good', note: '灵感、慈心（来源未核实）', noteEn: 'intuition, compassion (source not verified)', unverified: true },
+  天医: { rule: 'R-ss-unverified', tone: 'good', note: '医药、疗愈（来源未核实）', noteEn: 'medicine, healing (source not verified)', unverified: true },
 };
 
 const heOf = g => { const p = GAN_HE.find(h => h[0] === g || h[1] === g); return p ? (p[0] === g ? p[1] : p[0]) : null; };
@@ -73,7 +74,7 @@ export function chartShensha(chart, s) {
   const add = (col, name, basis) => {
     const info = SHENSHA_INFO[name];
     if (info.unverified && !s.showUnverified) return;
-    if (!out[col].some(x => x.name === name)) out[col].push({ name, basis, ...info });
+    if (!out[col].some(x => x.name === name)) out[col].push({ name, ...info, basis, note: L(info.note, info.noteEn) });
   };
   const cols = Object.keys(out).filter(c => P[c]);
   const ty = TIANYI[s.tianyiSchool] || TIANYI.common;
@@ -81,35 +82,35 @@ export function chartShensha(chart, s) {
   const td = TIANDE[mz], yd = byGroup(mz, YUEDE);
   for (const c of cols) {
     const { gan, zhi } = P[c];
-    if (ty[dg].includes(zhi)) add(c, '天乙贵人', `日干${dg}见${zhi}`);
-    if (td === gan || td === zhi) add(c, '天德贵人', `${mz}月见${td}`);
-    if (td && ((GAN.includes(td) && heOf(td) === gan) || (ZHI.includes(td) && zhiHeOf(td) === zhi))) add(c, '天德合', `${mz}月天德${td}之合`);
-    if (yd === gan) add(c, '月德贵人', `${mz}月见${yd}`);
-    if (heOf(yd) === gan) add(c, '月德合', `${mz}月月德${yd}之合`);
-    for (const [base, label] of s.branchShenshaFrom.map(b => [b === 'year' ? yz : dz, b === 'year' ? '年支' : '日支'])) {
+    if (ty[dg].includes(zhi)) add(c, '天乙贵人', L(`日干${dg}见${zhi}`, `day stem ${dg} meets ${zhi}`));
+    if (td === gan || td === zhi) add(c, '天德贵人', L(`${mz}月见${td}`, `${mz} month meets ${td}`));
+    if (td && ((GAN.includes(td) && heOf(td) === gan) || (ZHI.includes(td) && zhiHeOf(td) === zhi))) add(c, '天德合', L(`${mz}月天德${td}之合`, `combines with the ${mz}-month Heavenly Virtue ${td}`));
+    if (yd === gan) add(c, '月德贵人', L(`${mz}月见${yd}`, `${mz} month meets ${yd}`));
+    if (heOf(yd) === gan) add(c, '月德合', L(`${mz}月月德${yd}之合`, `combines with the ${mz}-month Monthly Virtue ${yd}`));
+    for (const [base, label, labelEn] of s.branchShenshaFrom.map(b => [b === 'year' ? yz : dz, b === 'year' ? '年支' : '日支', b === 'year' ? 'year branch' : 'day branch'])) {
       if (c === 'y' && label === '年支') continue;
       if (c === 'd' && label === '日支') continue;
-      if (byGroup(base, YIMA) === zhi) add(c, '驿马', `${label}${base}见${zhi}`);
-      if (byGroup(base, TAOHUA) === zhi) add(c, '桃花', `${label}${base}见${zhi}`);
-      if (byGroup(base, WANGSHEN) === zhi) add(c, '亡神', `${label}${base}见${zhi}`);
-      if (byGroup(base, JIESHA) === zhi) add(c, '劫煞', `${label}${base}见${zhi}`);
+      if (byGroup(base, YIMA) === zhi) add(c, '驿马', L(`${label}${base}见${zhi}`, `${labelEn} ${base} meets ${zhi}`));
+      if (byGroup(base, TAOHUA) === zhi) add(c, '桃花', L(`${label}${base}见${zhi}`, `${labelEn} ${base} meets ${zhi}`));
+      if (byGroup(base, WANGSHEN) === zhi) add(c, '亡神', L(`${label}${base}见${zhi}`, `${labelEn} ${base} meets ${zhi}`));
+      if (byGroup(base, JIESHA) === zhi) add(c, '劫煞', L(`${label}${base}见${zhi}`, `${labelEn} ${base} meets ${zhi}`));
     }
     if (c !== 'y') {
-      if (hongluan(yz) === zhi) add(c, '红鸾', `年支${yz}见${zhi}`);
-      if (tianxi(yz) === zhi) add(c, '天喜', `年支${yz}见${zhi}`);
+      if (hongluan(yz) === zhi) add(c, '红鸾', L(`年支${yz}见${zhi}`, `year branch ${yz} meets ${zhi}`));
+      if (tianxi(yz) === zhi) add(c, '天喜', L(`年支${yz}见${zhi}`, `year branch ${yz} meets ${zhi}`));
       const [gc, gs] = guchen(yz);
-      if (gc === zhi) add(c, '孤辰', `年支${yz}见${zhi}`);
-      if (gs === zhi) add(c, '寡宿', `年支${yz}见${zhi}`);
+      if (gc === zhi) add(c, '孤辰', L(`年支${yz}见${zhi}`, `year branch ${yz} meets ${zhi}`));
+      if (gs === zhi) add(c, '寡宿', L(`年支${yz}见${zhi}`, `year branch ${yz} meets ${zhi}`));
     }
-    if (yr[dg] === zhi) add(c, '羊刃', `日干${dg}见${zhi}`);
-    if (yr[dg] && ZHI[(zi(yr[dg]) + 6) % 12] === zhi) add(c, '飞刃', `冲羊刃${yr[dg]}`);
-    if (jinyu(dg) === zhi) add(c, '金舆', `日干${dg}见${zhi}`);
+    if (yr[dg] === zhi) add(c, '羊刃', L(`日干${dg}见${zhi}`, `day stem ${dg} meets ${zhi}`));
+    if (yr[dg] && ZHI[(zi(yr[dg]) + 6) % 12] === zhi) add(c, '飞刃', L(`冲羊刃${yr[dg]}`, `clashes the Goat Blade ${yr[dg]}`));
+    if (jinyu(dg) === zhi) add(c, '金舆', L(`日干${dg}见${zhi}`, `day stem ${dg} meets ${zhi}`));
     const gz = gan + zhi;
-    if (YINCUO.includes(gz) && (c === 'd' || s.yincuoAllPillars)) add(c, '阴错阳差', `${gz}为阴错阳差日`);
+    if (YINCUO.includes(gz) && (c === 'd' || s.yincuoAllPillars)) add(c, '阴错阳差', L(`${gz}为阴错阳差日`, `${gz} is a Yin-Yang Mismatch day`));
     if (SHILING.includes(gz)) add(c, '十灵', `${gz}`);
-    if (tianyi_month(mz) === zhi) add(c, '天医', `${mz}月见${zhi}`);
+    if (tianyi_month(mz) === zhi) add(c, '天医', L(`${mz}月见${zhi}`, `${mz} month meets ${zhi}`));
     const kong = xunKong(P.d.gan + P.d.zhi);
-    if (c !== 'd' && kong.includes(zhi)) add(c, '空亡', `日柱旬空${kong.join('')}`);
+    if (c !== 'd' && kong.includes(zhi)) add(c, '空亡', L(`日柱旬空${kong.join('')}`, `day pillar's void branches are ${kong.join('')}`));
   }
   return out;
 }

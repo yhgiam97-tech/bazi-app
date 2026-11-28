@@ -2,6 +2,8 @@
 // and Safari keeps its own storage, separate from the home-screen app. Scanning here imports into this app.
 // Uses the built-in BarcodeDetector where there is one (Chrome on Android); otherwise jsQR (vendor/jsQR.js), loaded on demand.
 
+import { L } from '../core/i18n.js';
+
 const JSQR_URL = new URL('../../vendor/jsQR.js', import.meta.url).href;
 let jsqrLoading = null;
 
@@ -10,8 +12,8 @@ function loadJsQR() {
   return jsqrLoading ??= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = JSQR_URL; s.async = true;
-    s.onload = () => (window.jsQR ? resolve(window.jsQR) : reject(new Error('扫码组件没有加载成功。')));
-    s.onerror = () => { jsqrLoading = null; reject(new Error('扫码组件没有加载成功。请联网后再试一次。')); };
+    s.onload = () => (window.jsQR ? resolve(window.jsQR) : reject(new Error(L('扫码组件没有加载成功。', "The scanner didn't load."))));
+    s.onerror = () => { jsqrLoading = null; reject(new Error(L('扫码组件没有加载成功。请联网后再试一次。', "The scanner didn't load. Connect to the internet and try again."))); };
     document.head.appendChild(s);
   });
 }
@@ -48,16 +50,16 @@ export const cameraAvailable = () => !!navigator.mediaDevices?.getUserMedia;
 
 function cameraError(e) {
   const n = e?.name || '';
-  if (n === 'NotAllowedError' || n === 'SecurityError') return '没有相机权限。请在系统设置里允许八字命盘使用相机，或者改用下面的图片/粘贴。';
-  if (n === 'NotFoundError' || n === 'OverconstrainedError') return '这台设备上没有找到相机。';
-  if (n === 'NotReadableError') return '相机正被别的应用占用。关掉它再试。';
-  return '相机打不开：' + (e?.message || n || '未知原因');
+  if (n === 'NotAllowedError' || n === 'SecurityError') return L('没有相机权限。请在系统设置里允许八字命盘使用相机，或者改用下面的图片/粘贴。', 'No camera permission. Allow 八字命盘 to use the camera in your settings, or use a picture or paste a link below.');
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return L('这台设备上没有找到相机。', 'No camera found on this device.');
+  if (n === 'NotReadableError') return L('相机正被别的应用占用。关掉它再试。', 'Another app is using the camera. Close it and try again.');
+  return L('相机打不开：', "Can't open the camera: ") + (e?.message || n || L('未知原因', 'unknown reason'));
 }
 
 // Start the camera into `video` and call onText(text) for each code seen. onText returns true to stop.
 // Resolves to a stop() function. Rejects with a readable message.
 export async function startScanner(video, onText) {
-  if (!cameraAvailable()) throw new Error('这个浏览器不能打开相机。请改用下面的图片或粘贴链接。');
+  if (!cameraAvailable()) throw new Error(L('这个浏览器不能打开相机。请改用下面的图片或粘贴链接。', "This browser can't open the camera. Use a picture or paste a link below."));
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });

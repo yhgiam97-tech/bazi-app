@@ -4,8 +4,15 @@ import {
   WX, ganWx, wxOf, ke, sheng, isZhi, isChong, pairHas, GAN_HE, GAN_CHONG, LIUHE, LIUHAI, LIUPO,
   XING_GROUPS, XING_PAIR, ZIXING, SANHE, SANHUI, ANHE,
 } from './tables.js';
+import { L } from './i18n.js';
+import { wxName } from './terms.js';
 
 const COLNAME = { y: '年', m: '月', d: '日', h: '时' };
+const COLEN = { y: 'year', m: 'month', d: 'day', h: 'hour' };
+const owned = (prefix, what) => (prefix ? `${prefix}'s ${what}` : what.charAt(0).toUpperCase() + what.slice(1));
+// element name from its Chinese character (for transformed elements)
+const wxW = zh => (zh ? wxName(WX.indexOf(zh)) : '');
+const XING_EN = { 无恩之刑: 'ungrateful', 恃势之刑: 'power-based', 无礼之刑: 'uncivil' };
 
 // chart → items; owner = 'A' | 'B' | 'P' (period) ; prefix for labels (e.g. 男 / 女)
 export function chartItems(chart, owner, prefix = '') {
@@ -13,15 +20,15 @@ export function chartItems(chart, owner, prefix = '') {
   for (const c of ['y', 'm', 'd', 'h']) {
     const p = chart.pillars[c];
     if (!p) continue;
-    out.push({ key: `${owner}-${c}-g`, char: p.gan, part: 'gan', owner, col: c, label: `${prefix}${COLNAME[c]}干` });
-    out.push({ key: `${owner}-${c}-z`, char: p.zhi, part: 'zhi', owner, col: c, label: `${prefix}${COLNAME[c]}支` });
+    out.push({ key: `${owner}-${c}-g`, char: p.gan, part: 'gan', owner, col: c, label: L(`${prefix}${COLNAME[c]}干`, owned(prefix, `${COLEN[c]} stem`)) });
+    out.push({ key: `${owner}-${c}-z`, char: p.zhi, part: 'zhi', owner, col: c, label: L(`${prefix}${COLNAME[c]}支`, owned(prefix, `${COLEN[c]} branch`)) });
   }
   return out;
 }
 export function periodItems(gz, label) {
   return [
-    { key: 'P-p-g', char: gz[0], part: 'gan', owner: 'P', col: 'p', label: `${label}干` },
-    { key: 'P-p-z', char: gz[1], part: 'zhi', owner: 'P', col: 'p', label: `${label}支` },
+    { key: 'P-p-g', char: gz[0], part: 'gan', owner: 'P', col: 'p', label: L(`${label}干`, `${label} stem`) },
+    { key: 'P-p-z', char: gz[1], part: 'zhi', owner: 'P', col: 'p', label: L(`${label}支`, `${label} branch`) },
   ];
 }
 
@@ -45,27 +52,27 @@ export function findRelations(items, mode, s) {
     if (!okPair(a, b, mode)) continue;
     const x = a.char, y = b.char, keys = [a.key, b.key], base = { kind: 'zhi', keys, items: [a, b] };
     if (x === y) {
-      if (mode === 'period') push({ ...base, type: '伏吟', tone: 'mid', name: `${x}${y}伏吟`, rule: 'R-fuyin' });
-      if (ZIXING.includes(x)) push({ ...base, type: '自刑', tone: 'bad', name: `${x}${y}自刑`, rule: 'R-zhi-xing' });
+      if (mode === 'period') push({ ...base, type: '伏吟', tone: 'mid', name: L(`${x}${y}伏吟`, `${x}${y} Fu Yin 伏吟`), rule: 'R-fuyin' });
+      if (ZIXING.includes(x)) push({ ...base, type: '自刑', tone: 'bad', name: L(`${x}${y}自刑`, `${x}${y} Self-punishment 自刑`), rule: 'R-zhi-xing' });
       continue;
     }
     const he = liuheWx(x, y, s);
-    if (he !== null) push({ ...base, type: '六合', tone: 'good', name: `${x}${y}合${he ? '（化' + he + '）' : ''}`, wx: he, rule: 'R-zhi-liuhe' });
-    if (isChong(x, y)) push({ ...base, type: '六冲', tone: 'bad', name: `${x}${y}冲`, rule: 'R-zhi-chong' });
-    if (pairHas(LIUHAI, x, y)) push({ ...base, type: '六害', tone: 'bad', name: `${x}${y}害`, rule: 'R-zhi-hai' });
-    for (const g of XING_GROUPS) if (g.set.includes(x) && g.set.includes(y)) push({ ...base, type: '相刑', tone: 'bad', name: `${x}${y}刑（${g.name}）`, rule: 'R-zhi-xing' });
+    if (he !== null) push({ ...base, type: '六合', tone: 'good', name: L(`${x}${y}合${he ? '（化' + he + '）' : ''}`, `${x}${y} Harmony 合${he ? ` (→ ${wxW(he)})` : ''}`), wx: he, rule: 'R-zhi-liuhe' });
+    if (isChong(x, y)) push({ ...base, type: '六冲', tone: 'bad', name: L(`${x}${y}冲`, `${x}${y} Clash 冲`), rule: 'R-zhi-chong' });
+    if (pairHas(LIUHAI, x, y)) push({ ...base, type: '六害', tone: 'bad', name: L(`${x}${y}害`, `${x}${y} Harm 害`), rule: 'R-zhi-hai' });
+    for (const g of XING_GROUPS) if (g.set.includes(x) && g.set.includes(y)) push({ ...base, type: '相刑', tone: 'bad', name: L(`${x}${y}刑（${g.name}）`, `${x}${y} Punishment 刑 (${XING_EN[g.name]})`), rule: 'R-zhi-xing' });
     const xp = pairHas(XING_PAIR, x, y);
-    if (xp) push({ ...base, type: '相刑', tone: 'bad', name: `${x}${y}刑（${xp[2]}）`, rule: 'R-zhi-xing' });
-    if (pairHas(LIUPO, x, y)) push({ ...base, type: '六破', tone: 'mid', name: `${x}${y}破`, minor: true, rule: 'R-zhi-po' });
-    if (pairHas(ANHE[s.anheList] || ANHE.common, x, y)) push({ ...base, type: '暗合', tone: 'good', name: `${x}${y}暗合`, minor: true, rule: 'R-zhi-anhe' });
+    if (xp) push({ ...base, type: '相刑', tone: 'bad', name: L(`${x}${y}刑（${xp[2]}）`, `${x}${y} Punishment 刑 (${XING_EN[xp[2]]})`), rule: 'R-zhi-xing' });
+    if (pairHas(LIUPO, x, y)) push({ ...base, type: '六破', tone: 'mid', name: L(`${x}${y}破`, `${x}${y} Destruction 破`), minor: true, rule: 'R-zhi-po' });
+    if (pairHas(ANHE[s.anheList] || ANHE.common, x, y)) push({ ...base, type: '暗合', tone: 'good', name: L(`${x}${y}暗合`, `${x}${y} Hidden Harmony 暗合`), minor: true, rule: 'R-zhi-anhe' });
     for (const g of SANHE) if (g.set.includes(x) && g.set.includes(y)) {
       const half = g.set[1] === x || g.set[1] === y;
       const miss = g.set.find(c => c !== x && c !== y);
-      push({ ...base, type: half ? '半合' : '拱合', tone: 'good', minor: !half, name: `${x}${y}${half ? '半合' : '拱合'}${WX[g.wx]}局（缺${miss}）`, wx: WX[g.wx], rule: 'R-zhi-sanhe' });
+      push({ ...base, type: half ? '半合' : '拱合', tone: 'good', minor: !half, miss, name: L(`${x}${y}${half ? '半合' : '拱合'}${WX[g.wx]}局（缺${miss}）`, `${x}${y} ${half ? 'Half Harmony 半合' : 'Arched Harmony 拱合'} ${wxName(g.wx)} (no ${miss})`), wx: WX[g.wx], rule: 'R-zhi-sanhe' });
     }
     for (const g of SANHUI) if (g.set.includes(x) && g.set.includes(y)) {
       const miss = g.set.find(c => c !== x && c !== y);
-      push({ ...base, type: '半会', tone: 'good', minor: true, name: `${x}${y}半会${WX[g.wx]}（缺${miss}）`, wx: WX[g.wx], rule: 'R-zhi-sanhui' });
+      push({ ...base, type: '半会', tone: 'good', minor: true, miss, name: L(`${x}${y}半会${WX[g.wx]}（缺${miss}）`, `${x}${y} Half Directional 半会 ${wxName(g.wx)} (no ${miss})`), wx: WX[g.wx], rule: 'R-zhi-sanhui' });
     }
   }
   // ---- branch triples (三合 三会 三刑) ----
@@ -82,24 +89,24 @@ export function findRelations(items, mode, s) {
       return;
     }
   };
-  for (const g of SANHE) triple(g.set, '三合', 'good', `${g.set.join('')}三合${WX[g.wx]}局`, WX[g.wx], 'R-zhi-sanhe');
-  for (const g of SANHUI) triple(g.set, '三会', 'good', `${g.set.join('')}三会${WX[g.wx]}方`, WX[g.wx], 'R-zhi-sanhui');
-  for (const g of XING_GROUPS) triple(g.set, '三刑', 'bad', `${g.set.join('')}三刑（${g.name}）`, null, 'R-zhi-xing');
+  for (const g of SANHE) triple(g.set, '三合', 'good', L(`${g.set.join('')}三合${WX[g.wx]}局`, `${g.set.join('')} Three Harmony 三合 ${wxName(g.wx)}`), WX[g.wx], 'R-zhi-sanhe');
+  for (const g of SANHUI) triple(g.set, '三会', 'good', L(`${g.set.join('')}三会${WX[g.wx]}方`, `${g.set.join('')} Directional Combo 三会 ${wxName(g.wx)}`), WX[g.wx], 'R-zhi-sanhui');
+  for (const g of XING_GROUPS) triple(g.set, '三刑', 'bad', L(`${g.set.join('')}三刑（${g.name}）`, `${g.set.join('')} Three Punishment 三刑 (${XING_EN[g.name]})`), null, 'R-zhi-xing');
   // ---- stem pairs ----
   for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) {
     const a = G[i], b = G[j];
     if (!okPair(a, b, mode)) continue;
     const x = a.char, y = b.char, base = { kind: 'gan', keys: [a.key, b.key], items: [a, b] };
     const he = GAN_HE.find(h => (h[0] === x && h[1] === y) || (h[0] === y && h[1] === x));
-    if (he) push({ ...base, type: '五合', tone: 'good', name: `${x}${y}合（化${WX[he[2]]}）`, wx: WX[he[2]], rule: 'R-gan-he' });
-    if (pairHas(GAN_CHONG, x, y)) push({ ...base, type: '天干冲', tone: 'bad', name: `${x}${y}冲`, rule: 'R-gan-chong' });
+    if (he) push({ ...base, type: '五合', tone: 'good', name: L(`${x}${y}合（化${WX[he[2]]}）`, `${x}${y} Combination 合 (→ ${wxName(he[2])})`), wx: WX[he[2]], rule: 'R-gan-he' });
+    if (pairHas(GAN_CHONG, x, y)) push({ ...base, type: '天干冲', tone: 'bad', name: L(`${x}${y}冲`, `${x}${y} Stem Clash 冲`), rule: 'R-gan-chong' });
     const dmInvolved = a.col === 'd' || b.col === 'd';
     if (mode !== 'internal' && dmInvolved && !he && !pairHas(GAN_CHONG, x, y)) {
       const ex = ganWx(x), ey = ganWx(y);
-      if (ke(ex, ey)) push({ ...base, type: '克', tone: 'mid', name: `${x}克${y}`, minor: true, rule: 'R-base-wuxing' });
-      else if (ke(ey, ex)) push({ ...base, type: '克', tone: 'mid', name: `${y}克${x}`, minor: true, rule: 'R-base-wuxing' });
-      else if (sheng(ex, ey)) push({ ...base, type: '生', tone: 'good', name: `${x}生${y}`, minor: true, rule: 'R-base-wuxing' });
-      else if (sheng(ey, ex)) push({ ...base, type: '生', tone: 'good', name: `${y}生${x}`, minor: true, rule: 'R-base-wuxing' });
+      if (ke(ex, ey)) push({ ...base, type: '克', tone: 'mid', name: L(`${x}克${y}`, `${x} controls ${y} 克`), minor: true, rule: 'R-base-wuxing' });
+      else if (ke(ey, ex)) push({ ...base, type: '克', tone: 'mid', name: L(`${y}克${x}`, `${y} controls ${x} 克`), minor: true, rule: 'R-base-wuxing' });
+      else if (sheng(ex, ey)) push({ ...base, type: '生', tone: 'good', name: L(`${x}生${y}`, `${x} supports ${y} 生`), minor: true, rule: 'R-base-wuxing' });
+      else if (sheng(ey, ex)) push({ ...base, type: '生', tone: 'good', name: L(`${y}生${x}`, `${y} supports ${x} 生`), minor: true, rule: 'R-base-wuxing' });
     }
   }
   // ---- 争合 / 妒合: one stem 合 by two or more identical stems ----
@@ -111,7 +118,7 @@ export function findRelations(items, mode, s) {
       if (mode === 'internal' && owners.size !== 1) continue;
       if (mode === 'cross' && owners.size < 2) continue;
       if (mode === 'period' && !owners.has('P')) continue;
-      push({ kind: 'gan', type: '争合', tone: 'bad', name: `${twos.length}个${two}争合一个${one}`, keys: all.map(t => t.key), items: all, rule: 'R-gan-zhenghe' });
+      push({ kind: 'gan', type: '争合', tone: 'bad', name: L(`${twos.length}个${two}争合一个${one}`, `${twos.length} ${two} compete for one ${one} 争合`), keys: all.map(t => t.key), items: all, rule: 'R-gan-zhenghe' });
     }
   }
   // ---- pillar level: 伏吟 / 反吟 (天克地冲) ----
@@ -122,8 +129,8 @@ export function findRelations(items, mode, s) {
       if (mode === 'period' && owners[i] !== 'P' && owners[j] !== 'P') continue;
       for (const [ga, za] of cols(owners[i])) for (const [gb, zb] of cols(owners[j])) {
         const gk = ke(ganWx(ga.char), ganWx(gb.char)) || ke(ganWx(gb.char), ganWx(ga.char)) || pairHas(GAN_CHONG, ga.char, gb.char);
-        if (ga.char === gb.char && za.char === zb.char) push({ kind: 'pillar', type: '伏吟', tone: 'mid', name: `${ga.char}${za.char}伏吟`, keys: [ga.key, za.key, gb.key, zb.key], items: [ga, za, gb, zb], rule: 'R-fuyin' });
-        else if (gk && isChong(za.char, zb.char)) push({ kind: 'pillar', type: '反吟', tone: 'bad', name: `${ga.char}${za.char}与${gb.char}${zb.char}天克地冲`, keys: [ga.key, za.key, gb.key, zb.key], items: [ga, za, gb, zb], rule: 'R-fuyin' });
+        if (ga.char === gb.char && za.char === zb.char) push({ kind: 'pillar', type: '伏吟', tone: 'mid', name: L(`${ga.char}${za.char}伏吟`, `${ga.char}${za.char} Fu Yin 伏吟`), keys: [ga.key, za.key, gb.key, zb.key], items: [ga, za, gb, zb], rule: 'R-fuyin' });
+        else if (gk && isChong(za.char, zb.char)) push({ kind: 'pillar', type: '反吟', tone: 'bad', name: L(`${ga.char}${za.char}与${gb.char}${zb.char}天克地冲`, `${ga.char}${za.char} vs ${gb.char}${zb.char} Fan Yin 天克地冲`), keys: [ga.key, za.key, gb.key, zb.key], items: [ga, za, gb, zb], rule: 'R-fuyin' });
       }
     }
   }

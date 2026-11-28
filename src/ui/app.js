@@ -3,11 +3,28 @@ import { renderProfiles, renderPersonal, renderPair, renderLearn, renderSettings
 import { $, $$ } from './components.js';
 import { isUnlocked, renderGate } from './gate.js';
 import { renderImport } from './sheet.js';
+import { store } from './store.js';
+import { setLang, L } from '../core/i18n.js';
 
 const main = $('#main');
 // rerender() redraws the current screen after a setting changes and keeps the reader where they were;
 // only a real navigation (hash change) goes back to the top.
-const ctx = { cleanup: null, rerender: () => route({ keep: true }) };
+const ctx = { cleanup: null, rerender: () => route({ keep: true }), setLang: l => { applyLang(l); route({ keep: true }); } };
+
+// language: the screens are rebuilt in the new language; the fixed page chrome is relabelled here
+const NAV = { profiles: ['命盘', 'Charts'], pair: ['合婚', 'Match'], learn: ['学习', 'Learn'], settings: ['设置', 'Settings'] };
+export function applyLang(l) {
+  if (l) store.saveLang(l);
+  setLang(store.lang);
+  document.documentElement.lang = store.lang === 'en' ? 'en' : 'zh-CN';
+  document.title = L('八字命盘', '八字命盘 · Bazi charts');
+  $$('.navbar a[data-tab]').forEach(a => { const n = NAV[a.dataset.tab]; const sp = a.querySelector('span'); if (n && sp) sp.textContent = L(n[0], n[1]); });
+  $('.navbar')?.setAttribute('aria-label', L('主导航', 'Main navigation'));
+  const foot = $('.foot p');
+  if (foot) foot.innerHTML = L('排盘用 lunar-javascript；规则与出处见 <a href="https://github.com/yhgiam97-tech/bazi-app/blob/main/RULES.md" target="_blank" rel="noopener">RULES.md</a>。强弱、用神与评分为公开的启发式方法，仅供学习参考。数据只保存在本机浏览器。',
+    'Calendar by lunar-javascript. Rules and their sources are in <a href="https://github.com/yhgiam97-tech/bazi-app/blob/main/RULES.md" target="_blank" rel="noopener">RULES.md</a> (Chinese). Strength, useful elements and the scores are open heuristics, for learning only. Your data stays in this browser.');
+}
+applyLang();
 
 function route({ keep = false } = {}) {
   const y = window.scrollY;
@@ -56,7 +73,8 @@ if (bar && 'ResizeObserver' in window) new ResizeObserver(() => document.documen
 
 window.addEventListener('hashchange', () => { if (isUnlocked()) route(); });
 if (isUnlocked()) route();
-else renderGate(main, () => route());
+else openGate();
+function openGate() { renderGate(main, () => route(), l => { applyLang(l); openGate(); }); }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });

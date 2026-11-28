@@ -1,6 +1,7 @@
 // 地支盘: the 12 branches on a ring, 午 at the top and 子 at the bottom (南上北下, 左东右西).
 // Relations are drawn as geometry: 六合 are parallel chords, 六冲 are diameters, 三合 are triangles.
 // A period (流年 / 流月) marker travels round the ring and its relations draw in.
+import { L } from '../core/i18n.js';
 import { ZHI, zi, WX_KEY, zhiWx } from '../core/tables.js';
 import { esc } from './components.js';
 
@@ -27,7 +28,7 @@ function relShape(rel, cls) {
   return `<path class="${k}" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"${pl}/>`;
 }
 
-export function createWheel(host, { title = '地支盘' } = {}) {
+export function createWheel(host, { title = L('地支盘', 'Branch wheel') } = {}) {
   const sep = ZHI.map(z => { const a = ((ang(z) + 15) * Math.PI) / 180; return `<line class="w-sep" x1="${f(C + R_IN * Math.cos(a))}" y1="${f(C + R_IN * Math.sin(a))}" x2="${f(C + R_OUT * Math.cos(a))}" y2="${f(C + R_OUT * Math.sin(a))}"/>`; }).join('');
   const chars = ZHI.map(z => { const [x, y] = pt(z, R_CH); return `<text class="w-ch ${WX_KEY[zhiWx(z)]}" data-z="${z}" x="${f(x)}" y="${f(y)}" style="--i:${(zi(z) + 6) % 12}">${z}</text>`; }).join('');
   host.innerHTML = `<svg class="wheel intro" viewBox="0 0 320 320" role="img" aria-label="${esc(title)}">
@@ -91,7 +92,7 @@ export function createWheel(host, { title = '地支盘' } = {}) {
 export const toWheelRel = r => ({ type: r.type, tone: r.tone, minor: !!r.minor, zhis: r.items.filter(i => i.part === 'zhi').map(i => i.char), name: r.name, rule: r.rule });
 export function natalPoints(chart) {
   const by = {};
-  for (const [c, lab] of [['y', '年'], ['m', '月'], ['d', '日'], ['h', '时']]) {
+  for (const [c, lab] of [['y', L('年', 'Y')], ['m', L('月', 'M')], ['d', L('日', 'D')], ['h', L('时', 'H')]]) {
     const p = chart.pillars[c];
     if (p) (by[p.zhi] = by[p.zhi] || []).push(lab);
   }

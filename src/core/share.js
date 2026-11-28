@@ -1,5 +1,6 @@
 // Move profiles between devices without a server: profiles → compact JSON → deflate → base64url.
 // The code travels in the link's #fragment, which browsers never send to the web server.
+import { L } from './i18n.js';
 const FIELDS = p => [p.id, p.name, p.gender === 'F' ? 'F' : 'M', p.calendar === 'lunar' ? 'l' : 's', p.leap ? 1 : 0, p.date, p.time || '',
   p.place?.name || '', p.place?.lon === '' || p.place?.lon == null ? '' : p.place.lon, p.place?.tz ?? 8, p.place?.dst ? 1 : 0, p.note || ''];
 const UNFIELDS = a => ({ id: a[0], name: a[1], gender: a[2], calendar: a[3] === 'l' ? 'lunar' : 'solar', leap: !!a[4], date: a[5], time: a[6],
@@ -20,14 +21,14 @@ export async function decodeProfiles(code) {
   code = String(code || '').trim();
   const m = code.match(/[#&?]import=([A-Za-z0-9_-]+)/); // a whole link was pasted
   if (m) code = m[1];
-  if (!/^[zj][A-Za-z0-9_-]+$/.test(code)) throw new Error('这不是档案分享码');
+  if (!/^[zj][A-Za-z0-9_-]+$/.test(code)) throw new Error(L('这不是档案分享码', "This isn't a profile share code"));
   let bytes = unb64url(code.slice(1));
   if (code[0] === 'z') {
-    if (!canZip()) throw new Error('这个浏览器太旧，无法解开分享码。请改用备份文件。');
+    if (!canZip()) throw new Error(L('这个浏览器太旧，无法解开分享码。请改用备份文件。', 'This browser is too old to open share codes. Use a backup file instead.'));
     bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
   }
   const data = JSON.parse(new TextDecoder().decode(bytes));
-  if (data?.v !== 1 || !Array.isArray(data.p)) throw new Error('分享码的版本不认识');
+  if (data?.v !== 1 || !Array.isArray(data.p)) throw new Error(L('分享码的版本不认识', "This share code's version isn't recognised"));
   return data.p.map(UNFIELDS).filter(p => /^\d{4}-\d{2}-\d{2}$/.test(p.date));
 }
 

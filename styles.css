@@ -178,6 +178,9 @@ table { border-collapse: collapse; }
 .pcol .ch { font-size: clamp(32px, 8.5vw, 46px); min-height: 0; padding: 2px 0; }
 .phid { display: flex; justify-content: center; gap: 3px; font: 900 14px/1.3 var(--gz); margin-top: 2px; }
 .pny { font-size: 11px; color: var(--mute); }
+/* English: ten-god names can take two lines; keep the characters in every card on one line */
+html[lang=en] .pcol .pg { min-height: 2.5em; line-height: 1.25; display: flex; align-items: flex-end; justify-content: center; padding: 0 2px; }
+html[lang=en] .pny { line-height: 1.3; padding: 0 2px; }
 .pcol.unk { justify-content: center; color: var(--mute); }
 .pmore { max-width: 620px; margin-top: 6px; }
 @media (min-width: 1100px) {
@@ -339,6 +342,8 @@ table { border-collapse: collapse; }
 .mh { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; padding: 2px 0 4px; border-radius: 6px; font: 900 14px/1.1 var(--gz); }
 .mh small { font: 10px var(--sans); color: var(--mute); margin-top: 2px; }
 .ml { font-size: 13px; color: var(--mute); display: flex; align-items: center; }
+html[lang=en] .mgrid { grid-template-columns: 4.4em repeat(var(--n), minmax(20px, 1fr)); }
+html[lang=en] .ml { font-size: 11.5px; }
 .mc { all: unset; box-sizing: border-box; cursor: pointer; height: 30px; border-radius: 5px; display: grid; place-items: center; font: 700 13px var(--sans); background: var(--soft); color: var(--ink); }
 .band.alt .mc { background: var(--paper); }
 .mc.good, .band.alt .mc.good { background: var(--good-soft); color: var(--good); }
@@ -358,6 +363,14 @@ table { border-collapse: collapse; }
 /* ---------- landing & access gate ---------- */
 body.locked .foot { display: none; }
 .gate { max-width: 1160px; margin: 0 auto; padding: clamp(20px, 4vw, 56px) max(5vw, 16px) 48px; }
+.gate-lang, .langcard .segbtns { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--raise); }
+.gate-lang { display: flex; width: max-content; margin: -6px 0 10px auto; }
+.gate-lang button, .langcard .seg-l { all: unset; box-sizing: border-box; cursor: pointer; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; color: var(--mute); display: inline-flex; align-items: center; }
+.gate-lang button[aria-checked=true], .langcard .seg-l[aria-checked=true] { background: var(--ink); color: var(--paper); }
+.gate-lang button:focus-visible, .langcard .seg-l:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.langcard { margin-bottom: 14px; max-width: 720px; }
+.langcard h3 { margin: 0 0 10px; }
+.langcard .seg-l { min-height: 40px; padding: 0 18px; font-size: 15px; }
 .gate-hero { display: grid; gap: 8px 56px; align-items: center; }
 .gate-wheel .wheel { max-width: 300px; }
 .gate .w-center text { stroke: var(--paper); }
@@ -618,6 +631,7 @@ fieldset legend { font-size: 14px; color: var(--mute); margin-bottom: 4px; }
   .stack td { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 8px; border: 0; padding: 3px 0; }
   .stack td::before { content: attr(data-l); color: var(--mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stack td.num { text-align: left; }
+  html[lang=en] .stack td { grid-template-columns: 6.8em minmax(0, 1fr); }
   .months-list li { grid-template-columns: 4.4em minmax(0, 1fr); gap: 10px; }
   .months-list .md { font-size: 17px; }
   .lunar-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }

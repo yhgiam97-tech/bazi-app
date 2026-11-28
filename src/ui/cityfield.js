@@ -1,13 +1,14 @@
 // Birthplace search box (ARIA combobox): type 中文, English or 拼音; pick a city or keep what you typed.
 import { searchCities, findCity, cityInfo } from './cities.js';
 import { esc } from './components.js';
+import { L, isEn } from '../core/i18n.js';
 
 export function cityFieldHtml(name) {
   return `<div class="combo">
-    <label for="f-city">出生地</label>
+    <label for="f-city">${L('出生地', 'Birthplace')}</label>
     <input id="f-city" type="text" role="combobox" aria-expanded="false" aria-controls="f-city-list" aria-autocomplete="list" aria-describedby="f-city-note"
-      autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="40" value="${esc(name)}" placeholder="例如 香港、Hong Kong、xianggang">
-    <ul id="f-city-list" class="combo-list" role="listbox" aria-label="城市" hidden></ul>
+      autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="40" value="${esc(name)}" placeholder="${L('例如 香港、Hong Kong、xianggang', 'e.g. Hong Kong, Kuala Lumpur, 香港')}">
+    <ul id="f-city-list" class="combo-list" role="listbox" aria-label="${L('城市', 'Cities')}" hidden></ul>
   </div>`;
 }
 
@@ -20,7 +21,8 @@ export function wireCityField(root, { lon, tz, note, onChange }) {
   const setNote = (typing = false) => {
     const c = findCity(input.value), typed = input.value.trim();
     if (c) note.textContent = cityInfo(c).note;
-    else if (typed && !typing) note.innerHTML = `列表里没有"${esc(typed)}"，会按你输入的名字保存。请在下面填经度和时区：在地图应用里长按出生地，就能看到经度（东经为正，西经为负）。`;
+    else if (typed && !typing) note.innerHTML = L(`列表里没有"${esc(typed)}"，会按你输入的名字保存。请在下面填经度和时区：在地图应用里长按出生地，就能看到经度（东经为正，西经为负）。`,
+      `"${esc(typed)}" isn't in the list, so it will be saved as you typed it. Fill in the longitude and time zone below: long-press the birthplace in a maps app to see its longitude (east is positive, west negative).`);
     else note.textContent = '';
   };
   const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); active = -1; };
@@ -30,11 +32,11 @@ export function wireCityField(root, { lon, tz, note, onChange }) {
     const exact = findCity(typed);
     let html = items.map((c, i) => {
       const x = cityInfo(c);
-      return `<li id="${optId(i)}" role="option" aria-selected="false" data-i="${i}"><b>${esc(x.name)}</b><small>${esc(x.en)}，${esc(x.country)}</small><span class="combo-tz">UTC${x.tz >= 0 ? '+' : ''}${x.tz}</span></li>`;
+      return `<li id="${optId(i)}" role="option" aria-selected="false" data-i="${i}"><b>${esc(x.label)}</b><small>${esc(x.sub)}</small><span class="combo-tz">UTC${x.tz >= 0 ? '+' : ''}${x.tz}</span></li>`;
     }).join('');
-    if (typed && !exact) html += `<li id="${optId(items.length)}" role="option" aria-selected="false" data-free="1" class="combo-free"><b>就用"${esc(typed)}"</b><small>自己填经度和时区</small></li>`;
+    if (typed && !exact) html += `<li id="${optId(items.length)}" role="option" aria-selected="false" data-free="1" class="combo-free"><b>${L(`就用"${esc(typed)}"`, `Use "${esc(typed)}"`)}</b><small>${L('自己填经度和时区', 'fill in longitude and time zone yourself')}</small></li>`;
     if (!html) { close(); return; }
-    list.innerHTML = (typed ? '' : '<li class="combo-head" role="presentation">常用</li>') + html;
+    list.innerHTML = (typed ? '' : `<li class="combo-head" role="presentation">${L('常用', 'Common')}</li>`) + html;
     list.hidden = false; input.setAttribute('aria-expanded', 'true'); active = -1;
   };
   const options = () => [...list.querySelectorAll('[role=option]')];
@@ -42,7 +44,7 @@ export function wireCityField(root, { lon, tz, note, onChange }) {
     if (!el) return;
     if (el.dataset.free) { close(); setNote(); onChange?.(); lon.focus(); return; }
     const c = items[+el.dataset.i], x = cityInfo(c);
-    input.value = startVal = x.name; lon.value = x.lon; tz.value = x.tz;
+    input.value = startVal = x.label; lon.value = x.lon; tz.value = x.tz;
     close(); setNote(); onChange?.();
   };
   input.addEventListener('input', () => { open(); setNote(true); });
@@ -73,7 +75,7 @@ export function wireCityField(root, { lon, tz, note, onChange }) {
       close();
       // typed a known name without picking it: fill it in anyway (only if the text changed, so a hand-edited longitude survives)
       const c = input.value !== startVal && findCity(input.value);
-      if (c) { const x = cityInfo(c); input.value = x.name; lon.value = x.lon; tz.value = x.tz; startVal = x.name; onChange?.(); }
+      if (c) { const x = cityInfo(c); input.value = x.label; lon.value = x.lon; tz.value = x.tz; startVal = x.label; onChange?.(); }
       setNote();
     }, 120);
   });

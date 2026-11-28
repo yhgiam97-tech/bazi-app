@@ -201,6 +201,43 @@ async def scan_camera_case(p, base, problems):
     for e in errs: problems.append(f'scan camera page error: {e}')
     await b.close()
 
+async def english_case(p, base, problems):
+    """English: the landing toggle and the Settings switch change every screen; no Chinese sentences are left."""
+    b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+    for w, h in [(390, 844), (1440, 900)]:
+        ctx = await b.new_context(viewport={'width': w, 'height': h}); pg = await ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        tag = f'en-{w}'
+        await pg.goto(base + '/index.html#profiles'); await pg.wait_for_selector('#gateForm')
+        await pg.click('.gate-lang [data-lang=en]'); await pg.wait_for_selector('#gateForm')
+        if 'Access password' not in await pg.inner_text('#gateForm'): problems.append(f'{tag} landing: toggle did not switch to English')
+        if await pg.evaluate('document.documentElement.scrollWidth') > w + 1: problems.append(f'{tag} landing: horizontal scroll')
+        gate_hash = re.search(r"GATE_HASH = '([0-9a-f]{64})'", open(os.path.join(ROOT, 'src/ui/gate.js')).read()).group(1)
+        await pg.evaluate(f"localStorage.setItem('bazi.access.v1', '{gate_hash}')"); await pg.reload(); await pg.wait_for_selector('#sampleBtn')
+        await pg.click('#sampleBtn'); await pg.wait_for_selector('.prow')
+        nav = await pg.inner_text('.navbar')
+        if 'Charts' not in nav or 'Settings' not in nav: problems.append(f'{tag} nav not in English: {nav!r}')
+        punct = re.compile('[，。；：、（）！？]')
+        for route, sel in [('#profiles', '.prow'), ('#pair', '#pair'), ('#learn', '#tgsS'), ('#settings', '#sform')]:
+            await pg.goto(base + '/index.html' + route); await pg.wait_for_selector(sel); await pg.wait_for_timeout(300)
+            text = await pg.evaluate("document.querySelector('#main').innerText")
+            bad = [l for l in text.split('\n') if punct.search(l)]
+            if bad: problems.append(f'{tag} {route}: Chinese sentences left: {bad[:3]}')
+            if await pg.evaluate('document.documentElement.scrollWidth') > w + 1: problems.append(f'{tag} {route}: horizontal scroll')
+        await pg.goto(base + '/index.html#profiles'); await pg.click('.prow-main >> nth=0'); await pg.wait_for_selector('.pcards'); await pg.wait_for_timeout(600)
+        text = await pg.evaluate("[...document.querySelectorAll('#main *')].filter(e => !e.closest('.gzq') && e.children.length === 0).map(e => e.textContent).join('\\n')")
+        bad = [l for l in text.split('\n') if punct.search(l)]
+        if bad: problems.append(f'{tag} personal: Chinese sentences left: {bad[:3]}')
+        if await pg.evaluate('document.documentElement.scrollWidth') > w + 1: problems.append(f'{tag} personal: horizontal scroll')
+        # back to Chinese from Settings
+        await pg.goto(base + '/index.html#settings'); await pg.wait_for_selector('#sform')
+        await pg.click('[data-lang=zh]'); await pg.wait_for_timeout(300)
+        if '设置' not in await pg.inner_text('.navbar'): problems.append(f'{tag} settings: switch back to Chinese failed')
+        if await pg.evaluate("localStorage.getItem('bazi.lang.v1')") != 'zh': problems.append(f'{tag} settings: language not saved')
+        for e in errs: problems.append(f'{tag} page error: {e}')
+        await ctx.close()
+    await b.close()
+
 async def main():
     handler = functools.partial(Quiet, directory=ROOT)
     httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
@@ -213,6 +250,7 @@ async def main():
             await run_case(b, base, w, h, scheme, problems)
         await b.close()
         await scan_camera_case(p, base, problems)
+        await english_case(p, base, problems)
     httpd.shutdown()
     print('\n'.join(problems) if problems else 'UI smoke: all checks passed')
     sys.exit(1 if problems else 0)

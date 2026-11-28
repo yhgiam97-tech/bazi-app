@@ -15,12 +15,18 @@
 | 命盘 | 四柱、十神、藏干、纳音、星运、神煞、空亡；总览（日主象意、事业、财富、感情、今年、好年份、宜的颜色方位行业）；地支盘与流年浏览（运势、事业、财富、感情四项，可拖动选年，12 个流月）；大运；事业与财富；配偶星与夫妻宫；五行、强弱打分明细、用神忌神 |
 | 合婚 | 两盘对照连线图；四项评分；五行交换表；联合流年；分阶段的行动月历（宜 / 忌） |
 | 学习 | 十神速查、地支关系查询（画在地支盘上）、天干关系查询、术语 |
-| 设置 | 有争议的流派各自给出选项，例如子时换日、阴干羊刃、天乙贵人 |
+| 设置 | 语言（中文 / English）；有争议的流派各自给出选项，例如子时换日、阴干羊刃、天乙贵人 |
 
 ## 重要说明
 
 - **两类规则：** 合冲刑害、十神、神煞等是传统规则，出处见 RULES.md。身强弱、用神、流年评分（含事业、财富）、总览和合婚评分是**本应用的启发式方法**，权重都在 `src/core/config.js`，可以自己调。
 - **仅供参考：** 八字合婚只是传统参考，实际相处更重要。
+
+## English
+
+在"设置"或登录页右上角可以切换到英文。英文模式下整个应用都是英文，八字术语同时显示中文，例如 Direct Wealth 正财、Clash 冲；干支保留汉字。"复制给 Claude"的文字也会换成英文。RULES.md 仍是中文。
+
+The app can switch to English in Settings or on the landing page. Every screen and reading is in English, with Bazi terms shown alongside their Chinese (Direct Wealth 正财, Clash 冲); stems and branches stay as characters.
 
 ## 开发
 
@@ -32,7 +38,7 @@ vendor/lunar.js            6tail/lunar-javascript v1.7.8（MIT），未修改
 vendor/qrcode.mjs          kazuhikoarase/qrcode-generator（MIT），未修改，用来生成分享二维码
 vendor/jsQR.js             cozmo/jsQR（Apache-2.0），未修改，在没有内置扫码功能的浏览器（如 iPhone）里识别二维码
 fonts/                     干支用的 Noto Serif SC Black 子集（SIL OFL 1.1）
-src/core/                  排盘与规则引擎（纯函数，不碰 DOM）
+src/core/                  排盘与规则引擎（纯函数，不碰 DOM）；i18n.js 和 terms.js 负责中英文
 src/ui/                    界面
 tests/                     单元测试（在浏览器里跑）与界面冒烟测试
 RULES.md                   规则与出处

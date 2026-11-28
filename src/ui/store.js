@@ -1,7 +1,7 @@
 // Profiles and settings live only in this browser (localStorage). Export/import as JSON.
 import { DEFAULT_SETTINGS } from '../core/config.js';
 
-const KEY_P = 'bazi.profiles.v1', KEY_S = 'bazi.settings.v1', KEY_UI = 'bazi.ui.v1';
+const KEY_P = 'bazi.profiles.v1', KEY_S = 'bazi.settings.v1', KEY_UI = 'bazi.ui.v1', KEY_L = 'bazi.lang.v1';
 const read = (k, fallback) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
@@ -9,6 +9,9 @@ export const store = {
   profiles: read(KEY_P, []),
   settings: { ...DEFAULT_SETTINGS, ...read(KEY_S, {}) },
   ui: read(KEY_UI, {}),
+  // language is kept apart from the settings, so "恢复默认" doesn't switch it back
+  lang: (() => { try { return localStorage.getItem(KEY_L) === 'en' ? 'en' : 'zh'; } catch { return 'zh'; } })(),
+  saveLang(l) { this.lang = l === 'en' ? 'en' : 'zh'; try { localStorage.setItem(KEY_L, this.lang); } catch { /* private mode */ } },
   saveProfiles() { return write(KEY_P, this.profiles); },
   saveSettings() { return write(KEY_S, this.settings); },
   saveUi() { return write(KEY_UI, this.ui); },
@@ -60,6 +63,6 @@ export function sanitize(p) {
 
 // Two clearly fictional sample profiles for a first look.
 export const SAMPLES = [
-  { id: 'sample-a', name: '示例·阿明', gender: 'M', calendar: 'solar', date: '1992-08-18', time: '07:20', place: { name: '吉隆坡', lon: 101.69, tz: 8, dst: false }, note: '示例数据' },
-  { id: 'sample-b', name: '示例·小雨', gender: 'F', calendar: 'solar', date: '1994-12-03', time: '21:45', place: { name: '上海', lon: 121.47, tz: 8, dst: false }, note: '示例数据' },
+  { id: 'sample-a', name: '示例·阿明', nameEn: 'Example Ming', gender: 'M', calendar: 'solar', date: '1992-08-18', time: '07:20', place: { name: '吉隆坡', lon: 101.69, tz: 8, dst: false }, note: '示例数据' },
+  { id: 'sample-b', name: '示例·小雨', nameEn: 'Example Yu', gender: 'F', calendar: 'solar', date: '1994-12-03', time: '21:45', place: { name: '上海', lon: 121.47, tz: 8, dst: false }, note: '示例数据' },
 ];

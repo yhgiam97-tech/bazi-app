@@ -54,6 +54,11 @@ export const GOD_MEANING = {
   偏财: '机会、外财；男命的异性缘', 正财: '稳定收入；男命的妻星', 七杀: '压力、魄力；女命的情人或丈夫',
   正官: '规矩、名誉；女命的丈夫', 偏印: '偏门学问、直觉', 正印: '庇护、母亲、学业',
 };
+export const GOD_MEANING_EN = {
+  比肩: 'peers, self, independence', 劫财: 'friends, rivalry, sharing money', 食神: 'talent, good food, gentle expression', 伤官: 'sharpness, outspokenness, being picky',
+  偏财: "opportunities, windfalls; a man's romantic luck", 正财: "steady income; a man's wife star", 七杀: "pressure, drive; a woman's lover or husband",
+  正官: "rules, reputation; a woman's husband star", 偏印: 'unusual knowledge, intuition', 正印: 'protection, mother, study',
+};
 
 // R-base-changsheng: 十二长生. 长生 positions; yang stems run forward, yin stems backward (阳顺阴逆).
 export const CS_NAMES = ['长生', '沐浴', '冠带', '临官', '帝旺', '衰', '病', '死', '墓', '绝', '胎', '养'];

@@ -3,6 +3,7 @@
 // The note key overrides the country's note; '-' means no note. The offset is today's standard time:
 // where it was different at birth, the note says so and the form lets you change it.
 // Pure data and search, no DOM, so the unit tests can import it.
+import { L } from '../core/i18n.js';
 
 export const COUNTRIES = {
   MY: ['马来西亚', 'Malaysia', 'my'], SG: ['新加坡', 'Singapore', 'my'], BN: ['文莱', 'Brunei'],
@@ -24,6 +25,23 @@ export const COUNTRIES = {
   UA: ['乌克兰', 'Ukraine', 'dst'], US: ['美国', 'United States usa america', 'dst'], CA: ['加拿大', 'Canada', 'dst'], MX: ['墨西哥', 'Mexico', 'mx'],
   BR: ['巴西', 'Brazil', 'dst'], AR: ['阿根廷', 'Argentina', 'dst'], PE: ['秘鲁', 'Peru'], CL: ['智利', 'Chile', 'dst'], CO: ['哥伦比亚', 'Colombia'],
   CU: ['古巴', 'Cuba', 'dst'], PA: ['巴拿马', 'Panama'], AU: ['澳大利亚', 'Australia', 'dst'], NZ: ['新西兰', 'New Zealand', 'dst'], FJ: ['斐济', 'Fiji', 'dst'],
+};
+
+export const NOTES_EN = {
+  dst: 'Some years had summer time here. If the birth was in summer, check whether summer time was in effect that day and tick "Summer time" if so.',
+  my: 'Peninsular Malaysia and Singapore used UTC+7.5 before 1982 (1945–1981), and UTC+9 in 1942–1945. Change the time zone for births then.',
+  cn: 'Mainland China had summer time in 1986–1991 (roughly mid-April to mid-September). Tick "Summer time" for births in that period.',
+  xj: 'Xinjiang officially uses Beijing time (UTC+8), but local Xinjiang time (UTC+6) is also common. Use the zone the birth time was recorded in.',
+  hk: 'Hong Kong had summer time in most years from 1941 to 1979. For a summer birth, check the year and tick "Summer time" if it applied.',
+  mo: 'Macau had summer time in most years from 1942 to 1979. For a summer birth, check the year and tick "Summer time" if it applied.',
+  tw: 'Taiwan had summer time in some years from 1945 to 1979. For a summer birth, check the year and tick "Summer time" if it applied.',
+  jkt: 'Jakarta was not on UTC+7 before 1964 (mostly UTC+7.5). For earlier births, check the time zone for that year.',
+  np: 'Nepal used UTC+5.5 before 1986.',
+  jo: 'Jordan has used UTC+3 all year since October 2022; before that it was UTC+2 with summer time.',
+  tr: 'Turkey has used UTC+3 all year since September 2016; before that it was UTC+2 with summer time.',
+  ma: 'Morocco moved to UTC+1 in October 2018 (UTC+0 during Ramadan); before that it was UTC+0, with UTC+1 in some summers.',
+  mx: 'Mexico had summer time from 1996 to 2022; it was abolished at the end of 2022.',
+  ru: 'Russia was one hour ahead of today all year in 2011–2014 (Moscow UTC+4), and had summer time before 2011.',
 };
 
 export const NOTES = {
@@ -347,7 +365,9 @@ export function cityInfo(c) {
   const [zh, en, cc, lon, tz, , , noteKey] = c;
   const co = COUNTRIES[cc] || [cc, cc];
   const key = noteKey === '-' ? null : (noteKey || co[2] || null);
-  return { name: zh, en, country: co[0], lon, tz, note: key ? NOTES[key] : '', dstMatters: key === 'dst' || ['cn', 'hk', 'mo', 'tw', 'mx', 'jo', 'tr', 'ma', 'ru'].includes(key) };
+  const enCountry = co[1].replace(/ (uk|usa).*$/, '').replace(/ america$/, '');
+  // label: what the box shows in the current language; name: the Chinese name that is stored
+  return { name: zh, en, label: L(zh, en), sub: L(`${en}，${co[0]}`, `${zh}, ${enCountry}`), country: L(co[0], enCountry), lon, tz, note: key ? L(NOTES[key], NOTES_EN[key]) : '', dstMatters: key === 'dst' || ['cn', 'hk', 'mo', 'tw', 'mx', 'jo', 'tr', 'ma', 'ru'].includes(key) };
 }
 
 export const findCity = name => {

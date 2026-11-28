@@ -11,6 +11,11 @@ import { yearTable } from '../src/core/personal.js';
 import { explainRelation } from '../src/core/explain.js';
 import { encodeProfiles, decodeProfiles } from '../src/core/share.js';
 import { CITIES, searchCities, findCity, cityInfo } from '../src/ui/cities.js';
+import { setLang } from '../src/core/i18n.js';
+import { pairAnalysis } from '../src/core/match.js';
+import { jointYears, jointMonths, stagePlan, yiJi } from '../src/core/timing.js';
+import { personalPrompt, pairPrompt } from '../src/core/prompt.js';
+import { monthTable } from '../src/core/personal.js';
 
 const results = [];
 const test = (name, fn) => {
@@ -209,6 +214,47 @@ test('every city row has a valid longitude, offset and a unique name', () => {
 });
 test('East Malaysia has no UTC+7.5 note; KL does', () => { ok(!cityInfo(findCity('古晋')).note); ok(cityInfo(findCity('吉隆坡')).note.includes('7.5')); });
 test('an unknown place gives no match', () => eq(findCity('元朗'), null));
+
+// English mode: every text the engine builds is English (Chinese appears only as terms next to their English).
+// Full-width punctuation only occurs in Chinese sentences, so finding any means an untranslated line.
+{
+  const ZH_PUNCT = /[，。；：、（）！？]/;
+  const leaks = [];
+  let seen = 0;
+  const look = (where, v) => {
+    if (typeof v === 'string') { seen++; if (ZH_PUNCT.test(v)) leaks.push(`${where}: ${v}`); return; }
+    if (Array.isArray(v)) v.forEach((x, i) => look(`${where}[${i}]`, x));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!['quote', 'chart', 'profile', 'items', 'group', 'keys', 'level', 'basisZh'].includes(k)) look(`${where}.${k}`, x);
+  };
+  setLang('en');
+  try {
+    const dates = ['1958-02-03', '1966-07-21', '1971-12-25', '1979-05-05', '1983-09-30', '1988-01-15', '1990-08-15', '1993-03-08', '1996-11-11', '1999-06-21', '2001-04-30', '2004-10-02'];
+    const people = dates.map((d, i) => { const A = analyzePerson(buildChart(P(d, ['01:10', '07:45', '12:30', '18:05', '23:20', ''][i % 6], i % 2 ? 'F' : 'M'), S), S); A.label = 'P' + i; return A; });
+    for (const A of people) {
+      const yrs = yearTable(A, 2026, 10, S);
+      look(A.label + '.strength', A.strength.flags); look(A.label + '.yong', A.yong); look(A.label + '.spouse', A.spouse);
+      look(A.label + '.wealth', A.wealth); look(A.label + '.career', A.career); look(A.label + '.shensha', A.shensha);
+      look(A.label + '.internal', A.internal.map(r => [r.name, explainRelation(r)]));
+      look(A.label + '.years', yrs.map(y => y.reasons.map(r => r.text)));
+      look(A.label + '.months', monthTable(A, 2026, S).map(m => m.reasons.map(r => r.text)));
+      const sm = summarize(A, yrs, { year: 2026 });
+      look(A.label + '.summary', sm);
+      look(A.label + '.prompt', personalPrompt(A, yrs, sm).replace(/^## .*$/gm, ''));
+    }
+    for (let i = 0; i + 1 < people.length; i += 2) {
+      const A = people[i], B = people[i + 1];
+      const yrs = jointYears(A, B, 2026, 8, S), pr = pairAnalysis(A, B, S, 6);
+      look('pair.parts', pr.parts); look('pair.exchange', pr.exchange); look('pair.notes', pr.notes); look('pair.nayin', pr.nayin.rel);
+      look('pair.cross', pr.cross.map(r => [r.name, r.items.map(x => x.label), explainRelation(r, { A: A.label, B: B.label })]));
+      const ms = jointMonths(A, B, new Date(Date.UTC(2026, 0, 1)), 24, S), plan = stagePlan(ms, 'warm', null);
+      look('pair.plan', plan.map(x => x.stage.name)); look('pair.yiji', ms.map(m => yiJi(m, plan.find(p => p.month === m))));
+      look('pair.prompt', pairPrompt(A, B, pr, yrs));
+    }
+    look('cities', CITIES.map(c => cityInfo(c).note));
+  } finally { setLang('zh'); }
+  test('English mode: no untranslated engine text', () => { ok(seen > 2000, `only ${seen} texts checked`); ok(!leaks.length, leaks.slice(0, 6).join(' | ')); });
+  test('switching back to Chinese restores Chinese text', () => ok(/[\u4e00-\u9fff]/.test(summarize(analyzePerson(buildChart(P('1990-08-15', '12:30'), S), S), [], {}).self)));
+}
 
 // optional private checks (git-ignored): tests/local/private.js
 let extra = [];

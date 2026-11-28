@@ -1,6 +1,7 @@
 // Joint timing for two people: 流年 and 流月 scans, shared windows, and a staged action calendar. HEURISTIC.
 import { ratePeriod } from './personal.js';
 import { yearGanZhi, dayunAt, monthsBetween, touchesGhostMonth } from './calendar.js';
+import { L } from './i18n.js';
 
 const joint = (a, b) => {
   // both must be open; a hit to either palace drags the pair down
@@ -37,12 +38,14 @@ export function timingScore(years) {
   return Math.max(0, Math.min(10, 3 + good * 2 + ok * 0.5));
 }
 
+// name / yi are getters so they follow the language at the moment they are read
+const stage = (key, name, nameEn, gapMonths, yi, yiEn) => ({ key, gapMonths, get name() { return L(name, nameEn); }, get yi() { return L(yi, yiEn); } });
 export const STAGES = [
-  { key: 'warm', name: '升温', gapMonths: 0, yi: '多见面、把网聊转到线下' },
-  { key: 'confess', name: '挑明心意', gapMonths: 1, yi: '把话挑明或试探' },
-  { key: 'official', name: '确定关系', gapMonths: 2, yi: '确定关系' },
-  { key: 'engage', name: '见家长、订婚', gapMonths: 5, yi: '见家长、订婚' },
-  { key: 'wed', name: '结婚', gapMonths: 4, yi: '领证、婚礼' },
+  stage('warm', '升温', 'Getting closer', 0, '多见面、把网聊转到线下', 'meet more often; move chats offline'),
+  stage('confess', '挑明心意', 'Saying how you feel', 1, '把话挑明或试探', 'say how you feel, or test the waters'),
+  stage('official', '确定关系', 'Making it official', 2, '确定关系', 'make the relationship official'),
+  stage('engage', '见家长、订婚', 'Meeting family, engagement', 5, '见家长、订婚', 'meet the family, get engaged'),
+  stage('wed', '结婚', 'Wedding', 4, '领证、婚礼', 'register the marriage, hold the wedding'),
 ];
 
 // Place stages on the best months, in order, respecting a minimum gap. startStage lets a couple skip done steps.
@@ -78,12 +81,12 @@ export function yiJi(m, stageAtMonth) {
   const pal = x => x.reasons.find(r => r.dim === 'r' && r.delta <= -1);
   if (stageAtMonth) yi.push(stageAtMonth.stage.yi);
   const pa = pal(m.a), pb = pal(m.b);
-  if (pa || pb) ji.push('重大推进（有人夫妻宫受冲害）');
-  if (m.a.reasons.some(r => r.rule === 'R-gan-zhenghe') || m.b.reasons.some(r => r.rule === 'R-gan-zhenghe')) ji.push('高调公开，防竞争者');
-  if (m.joint >= 0.8 && !stageAtMonth) yi.push('加深相处、约会');
-  if (m.joint < 0 && !ji.length) ji.push('表白或施压');
-  if (m.ghost) ji.push('定婚期（农历七月）');
-  if (!yi.length) yi.push('维持节奏、多沟通');
-  if (!ji.length) ji.push('急于求成');
-  return { yi: yi.join('；'), ji: ji.join('；') };
+  if (pa || pb) ji.push(L('重大推进（有人夫妻宫受冲害）', 'big steps (a spouse palace is clashed or harmed)'));
+  if (m.a.reasons.some(r => r.rule === 'R-gan-zhenghe') || m.b.reasons.some(r => r.rule === 'R-gan-zhenghe')) ji.push(L('高调公开，防竞争者', 'going public loudly; watch for rivals'));
+  if (m.joint >= 0.8 && !stageAtMonth) yi.push(L('加深相处、约会', 'spend more time together, go on dates'));
+  if (m.joint < 0 && !ji.length) ji.push(L('表白或施压', 'confessing or pushing'));
+  if (m.ghost) ji.push(L('定婚期（农历七月）', 'setting the wedding date (lunar 7th month)'));
+  if (!yi.length) yi.push(L('维持节奏、多沟通', 'keep the pace, talk often'));
+  if (!ji.length) ji.push(L('急于求成', 'rushing things'));
+  return { yi: yi.join(L('；', '; ')), ji: ji.join(L('；', '; ')) };
 }
