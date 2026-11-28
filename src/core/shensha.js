@@ -77,7 +77,7 @@ export function chartShensha(chart, s) {
   };
   const cols = Object.keys(out).filter(c => P[c]);
   const ty = TIANYI[s.tianyiSchool] || TIANYI.common;
-  const yr = YANGREN[s.yangrenSchool] || YANGREN.diwang;
+  const yr = YANGREN[s.yangrenSchool] || YANGREN.luqian;
   const td = TIANDE[mz], yd = byGroup(mz, YUEDE);
   for (const c of cols) {
     const { gan, zhi } = P[c];

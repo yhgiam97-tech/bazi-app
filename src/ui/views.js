@@ -447,10 +447,10 @@ export function renderSettings(root, ctx) {
     <form class="card form settings" id="sform">
       <label>子时换日${opt('ziHour', s.ziHour, [[1, '23:00 换日（晚子时算次日）'], [2, '晚子时日柱仍按当天']])}</label>
       <label>十二长生${opt('changShengSchool', s.changShengSchool, [['yangshun', '阳顺阴逆（乙长生在午）'], ['tongsheng', '阴阳同生同死']])}</label>
-      <label>午未合${opt('wuweiHe', s.wuweiHe, [['huo', '化火'], ['tu', '化土'], ['none', '只合不化（日月合）']])}</label>
+      <label>午未合${opt('wuweiHe', s.wuweiHe, [['none', '只合不化（日月合，《渊海子平》）'], ['huo', '化火'], ['tu', '化土']])}</label>
       <label>暗合范围${opt('anheList', s.anheList, [['common', '常见三组：寅丑、午亥、卯申'], ['extended', '扩展：另加子巳、子戌、巳酉、寅未']])}</label>
       <label>天乙贵人${opt('tianyiSchool', s.tianyiSchool, [['common', '甲戊庚牛羊，六辛逢马虎'], ['gengxin', '甲戊兼牛羊，庚辛逢马虎']])}</label>
-      <label>阴干羊刃${opt('yangrenSchool', s.yangrenSchool, [['diwang', '帝旺位（乙寅 丁己巳 辛申 癸亥）'], ['luqian', '禄后顺数一位（乙辰 丁己未 辛戌 癸丑，部分排盘网站用）'], ['yangonly', '只有阳干有羊刃']])}</label>
+      <label>阴干羊刃${opt('yangrenSchool', s.yangrenSchool, [['luqian', '禄前一辰（乙辰 丁己未 辛戌 癸丑；《渊海子平》《三命通会》）'], ['diwang', '帝旺位（乙寅 丁己巳 辛申 癸亥；现代部分书籍）'], ['yangonly', '只有阳干有羊刃（《三命通会》引《子平》）']])}</label>
       <fieldset class="checks"><legend>驿马、桃花、亡神、劫煞的起法</legend>
         <label class="inline"><input type="checkbox" id="fromYear" ${s.branchShenshaFrom.includes('year') ? 'checked' : ''}>从年支起</label>
         <label class="inline"><input type="checkbox" id="fromDay" ${s.branchShenshaFrom.includes('day') ? 'checked' : ''}>从日支起</label></fieldset>

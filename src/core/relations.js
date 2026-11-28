@@ -31,7 +31,7 @@ const okPair = (a, b, mode) =>
 const liuheWx = (a, b, s) => {
   const h = pairHas(LIUHE, a, b);
   if (!h) return null;
-  if (h[2] === 'wuwei') return s.wuweiHe === 'tu' ? '土' : s.wuweiHe === 'none' ? '' : '火';
+  if (h[2] === 'wuwei') return s.wuweiHe === 'tu' ? '土' : s.wuweiHe === 'huo' ? '火' : '';
   return WX[h[2]];
 };
 

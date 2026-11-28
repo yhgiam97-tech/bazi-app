@@ -5,10 +5,10 @@ export const DEFAULT_SETTINGS = {
   // --- school variants (RULES.md lists the sources for each) ---
   ziHour: 1,               // 1 = 23:00 换日 (晚子时算次日); 2 = 晚子时日柱仍按当天
   changShengSchool: 'yangshun', // 'yangshun' 阳顺阴逆 | 'tongsheng' 阴阳同生
-  wuweiHe: 'huo',          // 午未合: 'huo' 化火 | 'tu' 化土 | 'none' 只合不化
+  wuweiHe: 'none',         // 午未合: 'none' 只合不化（日月合，《渊海子平》）| 'huo' 化火 | 'tu' 化土
   anheList: 'common',      // 'common' 寅丑 午亥 卯申 | 'extended'
   tianyiSchool: 'common',  // 'common' 甲戊庚牛羊 六辛逢马虎 | 'gengxin' 甲戊兼牛羊 庚辛逢马虎
-  yangrenSchool: 'diwang', // 'diwang' 帝旺位 (乙寅 丁己巳 辛申 癸亥) | 'luqian' 禄前一位顺数 (乙辰 丁己未 辛戌 癸丑) | 'yangonly'
+  yangrenSchool: 'luqian', // 'luqian' 禄前一辰 (乙辰 丁己未 辛戌 癸丑；《渊海子平》《三命通会》) | 'diwang' 帝旺位 (乙寅 丁己巳 辛申 癸亥) | 'yangonly'
   branchShenshaFrom: ['year', 'day'], // 驿马 桃花 亡神 劫煞 counted from 年支 and/or 日支
   yincuoAllPillars: false, // 阴错阳差: day pillar only (classical) or every pillar
   showUnverified: false,   // show 神煞 that have fewer than 2 sources

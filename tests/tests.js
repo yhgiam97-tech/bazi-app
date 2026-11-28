@@ -110,6 +110,14 @@ test('analysis runs and gives labels', () => {
   ok(['利', '平', '忌'].includes(r.fortune.label));
 });
 
+test('classical defaults: 乙刃在辰 (禄前一辰), 午未只合不化', () => {
+  const ss = chartShensha(buildChart(P('1990-05-05', '08:00'), S0), S0);
+  eq(SS.YANGREN[S.yangrenSchool]['乙'], '辰'); eq(SS.YANGREN[S.yangrenSchool]['癸'], '丑');
+  const it = [{ key: 'a', char: '午', part: 'zhi', owner: 'A', col: 'y' }, { key: 'b', char: '未', part: 'zhi', owner: 'A', col: 'm' }];
+  eq(findRelations(it, 'internal', S).find(r => r.type === '六合').name, '午未合');
+  ok(ss && typeof ss === 'object');
+});
+
 // ---- 财富 / 事业 / summary (H-wealth, H-career, H-summary) ----
 const fake = (gender, ps) => {
   const pillars = Object.fromEntries(Object.entries(ps).map(([k, gz]) => [k, { gan: gz[0], zhi: gz[1], gz }]));
