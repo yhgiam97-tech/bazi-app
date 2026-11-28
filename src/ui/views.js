@@ -1,12 +1,15 @@
 // All screens. Each render(root, ctx) fills root and wires its own events.
 import { buildChart, lunarToSolar, dayunAt } from '../core/calendar.js';
-import { analyzePerson, yearTable, monthTable, ratePeriod } from '../core/personal.js';
+import { analyzePerson, yearTable, ratePeriod } from '../core/personal.js';
 import { pairAnalysis } from '../core/match.js';
 import { jointYears, jointMonths, timingScore, stagePlan, yiJi, STAGES } from '../core/timing.js';
 import { personalPrompt, pairPrompt } from '../core/prompt.js';
 import { findRelations, sortRelations } from '../core/relations.js';
 import { GAN, ZHI, WX, WX_KEY, tenGod, tenGodZhi, GOD_MEANING, HIDDEN, wxOf, GAN_HE, GAN_CHONG, pairHas, ganWx, sheng, ke, nayin } from '../core/tables.js';
 import { DEFAULT_SETTINGS } from '../core/config.js';
+import { summarize } from '../core/summary.js';
+import { mountExplorer } from './explorer.js';
+import { createWheel, toWheelRel } from './wheel.js';
 import { store, newId, sanitize, CITIES, SAMPLES } from './store.js';
 import { esc, $, $$, wxClass, ruleLink, RULES_URL, toneChip, rateChip, pillarGrid, charInfo, elementBars, dayunBand, pairDiagramHtml, mountPairDiagram, copyText, COLNAME, groupRelations } from './components.js';
 
@@ -34,11 +37,11 @@ export function renderProfiles(root, ctx) {
       return `<article class="card pcard">
         <div class="pc-top"><h3>${esc(p.name)}</h3><span class="chip mid">${p.gender === 'F' ? '女' : '男'}</span></div>
         <div class="mini">${mini}</div>
-        <p class="meta">${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)}${p.leap ? '（闰）' : ''} · ${p.time ? esc(p.time) : '时辰未知'} · ${fmtPlace(p)}</p>
+        <p class="meta"><span>${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)}${p.leap ? '（闰）' : ''}</span><span>${p.time ? esc(p.time) : '时辰未知'}</span><span>${fmtPlace(p)}</span></p>
         <div class="pc-act"><a class="btn" href="#p-${esc(p.id)}">看命盘</a><button type="button" class="btn ghost" data-edit="${esc(p.id)}">编辑</button><button type="button" class="btn ghost" data-del="${esc(p.id)}">删除</button></div>
       </article>`;
     }).join('') : `<div class="empty"><p>还没有档案。新建一个，或者先加载两个虚构的示例看看效果。</p><button type="button" class="btn" id="sampleBtn">加载示例档案</button></div>`}</div>
-    ${list.length >= 2 ? `<p class="next"><a class="btn" href="#pair">去合婚：选两份档案配对 →</a></p>` : ''}
+    ${list.length >= 2 ? `<p class="next"><a class="btn" href="#pair">去合婚：选两份档案配对</a></p>` : ''}
     <div class="io"><button type="button" class="btn ghost" id="exportBtn">导出全部（JSON）</button><label class="btn ghost file">导入<input type="file" id="importFile" accept="application/json,.json"></label><span id="ioMsg" class="muted"></span></div>
     <textarea id="exportBox" class="exportbox" hidden readonly aria-label="导出的数据"></textarea>
   </div></section>`;
@@ -144,91 +147,118 @@ function renderForm(wrap, p, ctx) {
 }
 
 // ============ 个人 ============
+const DIM_NAMES = { fortune: '运势', career: '事业', wealth: '财富', romance: '感情' };
+const yearChips = list => list.length ? list.map(y => `<button type="button" class="ychip" data-goto="${y}">${y}</button>`).join('') : '<span class="muted">未来十年没有特别突出的年份</span>';
+
 export function renderPersonal(root, ctx) {
   const p = store.get(ctx.id);
   if (!p) { root.innerHTML = `<section class="band"><div class="wrap"><h2>找不到这份档案</h2><p><a href="#profiles">返回档案</a></p></div></section>`; return; }
   safe(() => {
     const A = analyze(p), c = A.chart, st = A.strength, y = A.yong;
-    const from = store.ui.yearFrom || THIS_YEAR, n = S().yearsAhead;
-    const years = yearTable(A, from, n, S());
+    const ahead = yearTable(A, THIS_YEAR, 10, S());
     const cur = dayunAt(c, THIS_YEAR);
+    const sm = summarize(A, ahead, { year: THIS_YEAR, dayun: cur, dayunRate: cur ? ratePeriodSafe(A, cur.gz) : null });
     const t = c.times;
     const solar = c.hourKnown ? (t.shiftMin ? `真太阳时 ${String(t.solar.h).padStart(2, '0')}:${String(t.solar.mi).padStart(2, '0')}（修正 ${t.shiftMin} 分钟）` : '按钟表时间排盘') : '时辰未知，只排三柱';
-    const sp = A.spouse;
+    const sp = A.spouse, cp = A.career, wp = A.wealth;
+    const ty = sm.thisYear;
     root.innerHTML = `
-    <section class="band top"><div class="wrap">
-      <div class="head-row"><h2>${esc(p.name)}</h2><div class="actions"><a class="btn light" href="#edit-${esc(p.id)}">编辑</a><button type="button" class="btn light" id="copyP">复制给 Claude 深入分析</button></div></div>
-      <p class="lede">${p.gender === 'F' ? '女' : '男'} · ${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)} ${esc(p.time || '')} · ${fmtPlace(p)} · ${esc(solar)}</p>
-      <div class="paper">${pillarGrid(A, 'A', { settings: S() })}
-        <div class="cap" id="capP" aria-live="polite"><b>点任意一个干支</b>看它的五行、十神、藏干和神煞。</div>
-        <p class="muted small">胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? ` · 命宫 ${esc(c.extra.mingGong)}` : ''} · 起运：出生后 ${c.yun.years} 年 ${c.yun.months} 个月${c.yun.approx ? '（时辰未知，约数）' : ''}</p>
-      </div>
+    <section class="band head"><div class="wrap">
+      <div class="head-row"><h1 class="pname">${esc(p.name)}</h1><div class="actions"><a class="btn ghost" href="#edit-${esc(p.id)}">编辑</a><button type="button" class="btn" id="copyP">复制给 Claude 深入分析</button></div></div>
+      <p class="lede"><span>${p.gender === 'F' ? '女' : '男'}</span><span>${p.calendar === 'lunar' ? '农历 ' : ''}${esc(p.date)} ${esc(p.time || '')}</span><span>${fmtPlace(p)}</span><span>${esc(solar)}</span></p>
+      ${pillarGrid(A, 'A', { settings: S() })}
+      <div class="cap" id="capP" aria-live="polite">点任意一个干支，看它的五行、十神、藏干和神煞。</div>
+      <p class="muted small">胎元 ${esc(c.extra.taiYuan)}${c.extra.mingGong ? `，命宫 ${esc(c.extra.mingGong)}` : ''}；出生后 ${c.yun.years} 年 ${c.yun.months} 个月起运${c.yun.approx ? '（时辰未知，约数）' : ''}</p>
     </div></section>
-    <nav class="secnav scroll" aria-label="本页章节"><a href="#s-balance" data-jump>强弱与用神</a><a href="#s-love" data-jump>感情基础</a><a href="#s-dayun" data-jump>大运</a><a href="#s-years" data-jump>流年</a></nav>
-    <section class="band" id="s-balance"><div class="wrap">
-      <h2>${esc(c.dm)}${WX[wxOf(c.dm)]}日主，${esc(st.label)}，用神${y.yong.map(v => esc(v.name)).join('、')}</h2>
-      <p class="sub">强弱和用神是<b>启发式估算</b>：按月令、通根、透干给每个字打分。公式见 ${ruleLink('H-strength')}。</p>
-      <div class="grid2">
-        <div class="card"><h3>五行数量</h3>${elementBars(A.totals.visible, '五行（天干加地支本气）')}<p class="note">天干加地支本气，共 ${c.hourKnown ? 8 : 6} 个字。</p></div>
-        <div class="card"><h3>帮身占比 ${Math.round(st.share * 100)}%</h3>
-          <div class="meter" role="img" aria-label="帮身占比 ${Math.round(st.share * 100)}%"><span class="mk weak" style="left:42%"></span><span class="mk strong" style="left:55%"></span><span class="mv" style="width:${Math.min(100, st.share * 100)}%"></span></div>
-          <p class="note">42% 以下算身弱，55% 以上算身强。${st.deLing ? '得令' : '不得令'}；${st.deDi ? '日主在地支有根' : '日主在地支无根'}。</p>
-          ${st.flags.map(x => `<p class="warn">${esc(x)}</p>`).join('')}
-          <details><summary>看每个字的分数</summary><table class="tbl"><thead><tr><th>位置</th><th>十神</th><th>归类</th><th class="num">分</th></tr></thead><tbody>${st.rows.map(r => `<tr><td>${esc(r.where)}</td><td>${esc(r.god)}</td><td>${esc(r.grp)}</td><td class="num">${r.w}</td></tr>`).join('')}</tbody></table>
-          <p class="note">合计：${Object.entries(st.groups).map(([k, v]) => `${k} ${v}`).join('，')}</p></details></div>
-        <div class="card"><h3>用神与忌神</h3>
-          <p>${y.yong.map((v, i) => `<span class="chip good">${i === 0 ? '第一用神 ' : '用神 '}${esc(v.name)}（${esc(v.grp)}）</span>`).join(' ')}</p>
-          <p>${y.ji.map((v, i) => `<span class="chip bad">${i === 0 ? '最忌 ' : '忌 '}${esc(v.name)}（${esc(v.grp)}）</span>`).join(' ')}</p>
-          <ul class="plain">${y.reasons.map(r => `<li>${esc(r)}</li>`).join('')}${y.tiaohou ? `<li>${esc(y.tiaohou)}</li>` : ''}</ul></div>
-      </div>
+    <nav class="secnav" aria-label="本页章节"><div class="scroll"><a href="#s-sum" data-jump>总览</a><a href="#s-years" data-jump>流年</a><a href="#s-dayun" data-jump>大运</a><a href="#s-work" data-jump>事业财富</a><a href="#s-love" data-jump>感情</a><a href="#s-balance" data-jump>强弱用神</a></div></nav>
+
+    <section class="band" id="s-sum"><div class="wrap">
+      <h2><span class="gzq">${esc(sm.quote)}</span>${esc(sm.image)}</h2>
+      <dl class="reading">
+        <dt>日主</dt><dd>${esc(sm.self)}${sm.tiaohou ? ` ${esc(sm.tiaohou)}。` : ''}</dd>
+        ${ty ? `<dt>${ty.year} ${esc(ty.gz)}</dt><dd><div class="dimrow">${ty.dims.map(d => `<span class="dimc"><span class="dn">${d.name}</span>${rateChip(d.label)}</span>`).join('')}</div>
+          <p>${ty.dims.filter(d => d.why).map(d => `${d.name}：${esc(d.why)}`).join('；') || '今年各方面都比较平稳。'}${sm.dayun ? `　现在走${esc(sm.dayun.gz)}大运（${sm.dayun.startYear}–${sm.dayun.endYear}），运势${esc(sm.dayun.rate?.fortune.label || '平')}。` : ''}</p></dd>` : ''}
+        <dt>事业</dt><dd><p>${sm.career.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.career)}</p></dd>
+        <dt>财富</dt><dd><p>${sm.wealth.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.wealth)}</p></dd>
+        <dt>感情</dt><dd><p>${sm.love.map(esc).join('；')}。</p><p class="yrs"><span>走强的年份</span>${yearChips(sm.best.romance)}</p></dd>
+        <dt>留意</dt><dd><p class="yrs"><span>运势偏弱或有冲克的年份</span>${yearChips(sm.watch)}</p></dd>
+        <dt>宜</dt><dd><ul class="yi">${sm.yi.map(v => `<li><b class="${WX_KEY[v.wx]}">${esc(v.name)}</b><span>颜色 ${esc(v.color)}</span><span>方位 ${esc(v.dir)}</span><span>行业 ${esc(v.trade)}</span></li>`).join('')}</ul>
+          <p>做法：${sm.actions.map(esc).join('；')}。${sm.ji ? `少用${esc(sm.ji.name)}的颜色（${esc(sm.ji.color)}）。` : ''}</p></dd>
+      </dl>
+      <p class="note">这一页的文字都由公开的规则推导：用神、十神和每年的打分。它是读盘的提纲，不是断语。${ruleLink('H-summary')}　想要更细的解读，用上面的"复制给 Claude"。</p>
     </div></section>
-    <section class="band alt" id="s-love"><div class="wrap">
-      <h2>配偶星是${esc(sp.wxName)}，夫妻宫是${esc(sp.palace.zhi)}</h2>
-      <p class="sub">${sp.male ? '男命看财星：正财是妻，偏财是异性缘。' : '女命看官杀：正官是丈夫，七杀是情人或丈夫。'}日支是夫妻宫。${ruleLink('R-spouse')}</p>
-      <div class="grid2">
-        <div class="card"><h3>配偶星（${esc(sp.starNames)}）</h3>
-          <p>天干透出：${sp.visible.length ? sp.visible.map(x => `<span class="chip good">${esc(COLNAME[x.col])} ${esc(x.char)} ${esc(x.god)}</span>`).join(' ') : '<span class="muted">没有透出</span>'}</p>
-          <p>地支藏：${sp.hidden.length ? sp.hidden.map(x => `<span class="chip mid">${esc(x.zhi)}中${esc(x.char)}${x.main ? '（本气）' : ''}</span>`).join(' ') : '<span class="muted">没有</span>'}</p></div>
-        <div class="card"><h3>夫妻宫 ${esc(sp.palace.zhi)}（${esc(sp.palace.god)}）</h3>
-          <p>藏干：${sp.palace.hidden.map(h => `${esc(h.g)}（${esc(h.god)}）`).join('、')}</p>
-          <p class="note">夫妻宫被合，感情易动、易成；被冲、被害、被刑，易有变动或摩擦。</p></div>
-        <div class="card"><h3>命局内部的关系</h3>
-          <ul class="rels">${A.internal.filter(r => !r.minor).map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)}${ruleLink(r.rule)}</li>`).join('') || '<li class="muted">没有明显的合冲刑害</li>'}</ul>
-          ${A.internal.some(r => r.minor) ? `<details><summary>较弱的关系</summary><ul class="rels">${A.internal.filter(r => r.minor).map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)}</li>`).join('')}</ul></details>` : ''}</div>
-      </div>
+
+    <section class="band alt" id="s-years"><div class="wrap">
+      <h2>流年与流月</h2>
+      <p class="sub">每年按同一套规则打分：用神与忌神、太岁、夫妻宫、配偶星、财星与官杀。${ruleLink('H-rating')}</p>
+      <div id="explorer"></div>
     </div></section>
+
     <section class="band" id="s-dayun"><div class="wrap">
       <h2>${cur ? `现在走${esc(cur.gz)}大运（${cur.startYear}–${cur.endYear}）` : '大运'}</h2>
       <p class="sub">大运十年一换，年龄按虚岁。红色刻度是今年。</p>
       ${dayunBand([{ label: '大运', list: c.dayun }], { from: Math.max(c.dayun[0].startYear - 2, c.birthYear), to: Math.min(c.dayun[0].startYear + 62, c.dayun[c.dayun.length - 1].endYear + 1), today: THIS_YEAR + 0.9 })}
-      <div class="scroll"><table class="tbl dytbl"><thead><tr><th>大运</th><th>年份</th><th>虚岁</th><th>十神</th><th>运势</th><th>感情</th></tr></thead><tbody>
-      ${c.dayun.slice(0, 9).map(d => { const r = ratePeriodSafe(A, d.gz); return `<tr class="${d === cur ? 'now' : ''}"><td class="gz"><b class="${wxClass(d.gz[0])}">${d.gz[0]}</b><b class="${wxClass(d.gz[1])}">${d.gz[1]}</b></td><td class="nowrap">${d.startYear}–${d.endYear}</td><td class="nowrap">${d.startAge}–${d.endAge}</td><td>${esc(tenGod(c.dm, d.gz[0]))} / ${esc(tenGodZhi(c.dm, d.gz[1]))}</td><td>${rateChip(r.fortune.label)}</td><td>${rateChip(r.romance.label)}</td></tr>`; }).join('')}
+      <div class="scroll"><table class="tbl dytbl"><thead><tr><th>大运</th><th>年份</th><th>虚岁</th><th>十神</th>${Object.values(DIM_NAMES).map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>
+      ${c.dayun.slice(0, 9).map(d => { const r = ratePeriodSafe(A, d.gz); return `<tr class="${d === cur ? 'now' : ''}"><td class="gz"><b class="${wxClass(d.gz[0])}">${d.gz[0]}</b><b class="${wxClass(d.gz[1])}">${d.gz[1]}</b></td><td class="nowrap">${d.startYear}–${d.endYear}</td><td class="nowrap">${d.startAge}–${d.endAge}</td><td class="nowrap">${esc(tenGod(c.dm, d.gz[0]))} / ${esc(tenGodZhi(c.dm, d.gz[1]))}</td>${Object.keys(DIM_NAMES).map(k => `<td>${rateChip(r[k].label)}</td>`).join('')}</tr>`; }).join('')}
       </tbody></table></div>
     </div></section>
-    <section class="band alt" id="s-years"><div class="wrap">
-      <h2>流年：${(() => { const best = years.filter(x => x.romance.label === '旺').map(x => x.year); return best.length ? `感情运走强的年份是 ${best.slice(0, 4).join('、')}` : '未来几年感情运平稳'; })()}</h2>
-      <p class="sub">每一年都按同一套规则打分：用神 / 忌神、太岁、夫妻宫、配偶星、红鸾天喜桃花。点一行看理由和 12 个流月。${ruleLink('H-rating')}</p>
-      <div class="rangebar"><label>起始年<input type="number" id="yFrom" value="${from}" min="1900" max="2100"></label><button type="button" class="btn ghost" id="yNow">回到今年</button></div>
-      <div class="scroll"><table class="tbl years" id="ytbl"><thead><tr><th>年份</th><th>流年</th><th>虚岁</th><th>大运</th><th>运势</th><th>感情</th><th></th></tr></thead><tbody>
-      ${years.map(r => `<tr class="yr${r.year === THIS_YEAR ? ' now' : ''}" data-year="${r.year}" tabindex="0"><td class="nowrap">${r.year}</td><td class="gz"><b class="${wxClass(r.gz[0])}">${r.gz[0]}</b><b class="${wxClass(r.gz[1])}">${r.gz[1]}</b></td><td>${r.age}</td><td>${esc(r.dayun)}</td><td>${rateChip(r.fortune.label)}<small class="sc">${r.fortune.score}</small></td><td>${rateChip(r.romance.label)}<small class="sc">${r.romance.score}</small></td><td class="more">展开</td></tr>
-      <tr class="detail" data-for="${r.year}" hidden><td colspan="7"><ul class="reasons">${r.reasons.map(x => `<li class="${x.delta > 0 ? 'pos' : x.delta < 0 ? 'neg' : ''}"><span class="dim">${{ f: '运势', r: '感情', n: '提示' }[x.dim]}</span>${esc(x.text)}${x.delta ? `<b>${x.delta > 0 ? '+' : ''}${x.delta}</b>` : ''}${ruleLink(x.rule)}</li>`).join('') || '<li class="muted">没有特别的作用</li>'}</ul><div class="months" id="mo-${r.year}"></div></td></tr>`).join('')}
-      </tbody></table></div>
+
+    <section class="band alt" id="s-work"><div class="wrap">
+      <h2>事业看官杀与月令，财富看财星和身能否任财</h2>
+      <p class="sub">${esc(cp.monthGod ? `月令是${cp.monthGod}` : '')}；${esc(wp.level)}，${esc(wp.style)}。财星和官杀在流年里被引动时，事业、财富两项分数就会变化。</p>
+      <div class="two">
+        <div><h3>事业 ${ruleLink('H-career')}</h3>
+          <ul class="plain">${cp.themes.map(x => `<li>${esc(x.t)}</li>`).join('')}${cp.risks.map(x => `<li class="warn">${esc(x.t)}</li>`).join('')}</ul>
+          <p class="note">按用神发力：${cp.actions.map(esc).join('；')}。</p>
+          <p class="yrs"><span>事业走强</span>${yearChips(sm.best.career)}</p></div>
+        <div><h3>财富 ${ruleLink('H-wealth')}</h3>
+          <p class="big-l">${esc(wp.level)}<small>财星占命局 ${Math.round(wp.share * 100)}%</small></p>
+          <ul class="plain">${wp.notes.map(x => `<li>${esc(x.t)}</li>`).join('')}<li>${esc(wp.style)}</li></ul>
+          <p class="yrs"><span>财富走强</span>${yearChips(sm.best.wealth)}</p></div>
+      </div>
+    </div></section>
+
+    <section class="band" id="s-love"><div class="wrap">
+      <h2>配偶星是${esc(sp.wxName)}，夫妻宫是${esc(sp.palace.zhi)}</h2>
+      <p class="sub">${sp.male ? '男命看财星：正财是妻，偏财是异性缘。' : '女命看官杀：正官是丈夫，七杀是情人或丈夫。'}日支是夫妻宫。${ruleLink('R-spouse')}</p>
+      <div class="three">
+        <div><h3>配偶星（${esc(sp.starNames)}）</h3>
+          <p>天干透出：${sp.visible.length ? sp.visible.map(x => `<span class="chip good">${esc(COLNAME[x.col])} ${esc(x.char)} ${esc(x.god)}</span>`).join(' ') : '<span class="muted">没有透出</span>'}</p>
+          <p>地支藏：${sp.hidden.length ? sp.hidden.map(x => `<span class="chip mid">${esc(x.zhi)}中${esc(x.char)}${x.main ? '（本气）' : ''}</span>`).join(' ') : '<span class="muted">没有</span>'}</p></div>
+        <div><h3>夫妻宫 ${esc(sp.palace.zhi)}（${esc(sp.palace.god)}）</h3>
+          <p>藏干：${sp.palace.hidden.map(h => `${esc(h.g)}（${esc(h.god)}）`).join('、')}</p>
+          <p class="note">夫妻宫被合，感情易动、易成；被冲、被害、被刑，易有变动或摩擦。</p></div>
+        <div><h3>命局内部的关系</h3>
+          <ul class="rels">${A.internal.filter(r => !r.minor).map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)}${ruleLink(r.rule)}</li>`).join('') || '<li class="muted">没有明显的合冲刑害</li>'}</ul>
+          ${A.internal.some(r => r.minor) ? `<details><summary>较弱的关系</summary><ul class="rels">${A.internal.filter(r => r.minor).map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)}</li>`).join('')}</ul></details>` : ''}</div>
+      </div>
+    </div></section>
+
+    <section class="band alt" id="s-balance"><div class="wrap">
+      <h2>${esc(c.dm)}${WX[wxOf(c.dm)]}日主，${esc(st.label)}，用神${y.yong.map(v => esc(v.name)).join('、')}</h2>
+      <p class="sub">强弱和用神是<b>启发式估算</b>：按月令、通根、透干给每个字打分。公式见 ${ruleLink('H-strength')}</p>
+      <div class="three">
+        <div><h3>五行数量</h3>${elementBars(A.totals.visible, '五行（天干加地支本气）')}<p class="note">天干加地支本气，共 ${c.hourKnown ? 8 : 6} 个字。</p></div>
+        <div><h3>帮身占比 ${Math.round(st.share * 100)}%</h3>
+          <div class="meter" role="img" aria-label="帮身占比 ${Math.round(st.share * 100)}%"><span class="mv" style="width:${Math.min(100, st.share * 100)}%"></span><span class="mk" style="left:42%"></span><span class="mk" style="left:55%"></span></div>
+          <p class="note">42% 以下算身弱，55% 以上算身强。${st.deLing ? '得令' : '不得令'}；${st.deDi ? '日主在地支有根' : '日主在地支无根'}。</p>
+          ${st.flags.map(x => `<p class="warn">${esc(x)}</p>`).join('')}
+          <details><summary>看每个字的分数</summary><table class="tbl"><thead><tr><th>位置</th><th>十神</th><th>归类</th><th class="num">分</th></tr></thead><tbody>${st.rows.map(r => `<tr><td>${esc(r.where)}</td><td>${esc(r.god)}</td><td>${esc(r.grp)}</td><td class="num">${r.w}</td></tr>`).join('')}</tbody></table>
+          <p class="note">合计：${Object.entries(st.groups).map(([k, v]) => `${k} ${v}`).join('，')}</p></details></div>
+        <div><h3>用神与忌神</h3>
+          <p>${y.yong.map((v, i) => `<span class="chip good">${i === 0 ? '第一用神 ' : '用神 '}${esc(v.name)}（${esc(v.grp)}）</span>`).join(' ')}</p>
+          <p>${y.ji.map((v, i) => `<span class="chip bad">${i === 0 ? '最忌 ' : '忌 '}${esc(v.name)}（${esc(v.grp)}）</span>`).join(' ')}</p>
+          <ul class="plain">${y.reasons.map(r => `<li>${esc(r)}</li>`).join('')}${y.tiaohou ? `<li>${esc(y.tiaohou)}</li>` : ''}</ul></div>
+      </div>
     </div></section>`;
     $$('.ch', root).forEach(b => b.addEventListener('click', () => { $$('.ch', root).forEach(x => x.classList.toggle('on', x === b)); $('#capP', root).innerHTML = charInfo(A, b.dataset.k); }));
-    $('#copyP', root).addEventListener('click', e => copyText(personalPrompt(A, years), e.currentTarget));
-    const toggle = tr => {
-      const yr = +tr.dataset.year, d = $(`tr.detail[data-for="${yr}"]`, root);
-      d.hidden = !d.hidden; $('.more', tr).textContent = d.hidden ? '展开' : '收起';
-      const box = $(`#mo-${yr}`, root);
-      if (!d.hidden && !box.dataset.done) {
-        box.dataset.done = '1';
-        const ms = monthTable(A, yr, S());
-        box.innerHTML = `<h4>${yr} 年的流月</h4><ul class="mlist">${ms.map(m => `<li><span class="nowrap md">${md(m)}起</span><b class="${wxClass(m.gz[0])}">${m.gz[0]}</b><b class="${wxClass(m.gz[1])}">${m.gz[1]}</b>月 ${rateChip(m.fortune.label, '运')} ${rateChip(m.romance.label, '情')}<small>${esc(m.reasons.filter(x => x.dim === 'r').map(x => x.text).join('；'))}</small></li>`).join('')}</ul>`;
-      }
-    };
-    $$('tr.yr', root).forEach(tr => { tr.addEventListener('click', () => toggle(tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(tr); } }); });
-    $('#yFrom', root).addEventListener('change', e => { const v = +e.target.value; if (v >= 1900 && v <= 2100) { store.ui.yearFrom = v; store.saveUi(); ctx.rerender(); } });
-    $('#yNow', root).addEventListener('click', () => { delete store.ui.yearFrom; store.saveUi(); ctx.rerender(); });
+    const xp = mountExplorer($('#explorer', root), A, {
+      settings: S(), thisYear: THIS_YEAR, n: S().yearsAhead, from: store.ui.yearFrom || THIS_YEAR,
+      onRange: v => { if (v == null || v === THIS_YEAR) delete store.ui.yearFrom; else store.ui.yearFrom = v; store.saveUi(); },
+    });
+    xp.goto(xp.years().some(r => r.year === THIS_YEAR) ? THIS_YEAR : xp.years()[0].year);
+    $('#copyP', root).addEventListener('click', e => copyText(personalPrompt(A, xp.years(), sm), e.currentTarget));
+    $$('[data-goto]', root).forEach(b => b.addEventListener('click', () => { xp.goto(+b.dataset.goto); $('#s-years', root).scrollIntoView({ behavior: 'smooth' }); }));
     $$('[data-jump]', root).forEach(a => a.addEventListener('click', e => { e.preventDefault(); $(a.getAttribute('href'), root)?.scrollIntoView({ behavior: 'smooth' }); }));
   }, root);
 }
@@ -273,7 +303,7 @@ export function renderPair(root, ctx) {
     </div></section>
     <section class="band" id="s-rel"><div class="wrap">
       <h2>两盘之间：${good.length} 种加分关系，${bad.length} 种要注意</h2>
-      <p class="sub">点一条，上面的命盘会把相关的字框出来。</p>
+      <p class="sub">点一条，上方命盘会把相关的字框出来、连线加粗。<button type="button" class="linkbtn" id="toDiagram">回到命盘查看</button></p>
       <div class="grid2">
         <div><h3>加分的关系</h3><ul class="rels btns">${good.map(r => `<li><button type="button" data-rel="${groups.indexOf(r)}">${toneChip(r.tone, r.type)}<b>${esc(r.name)}</b>${r.where.length > 1 ? ` <span class="cnt">×${r.where.length}</span>` : ''}<br><small>${esc(gWhere(r))}</small></button></li>`).join('') || '<li class="muted">没有</li>'}</ul></div>
         <div><h3>要注意的关系</h3><ul class="rels btns">${bad.map(r => `<li><button type="button" data-rel="${groups.indexOf(r)}">${toneChip(r.tone, r.type)}<b>${esc(r.name)}</b>${r.where.length > 1 ? ` <span class="cnt">×${r.where.length}</span>` : ''}<br><small>${esc(gWhere(r))}</small></button></li>`).join('') || '<li class="muted">没有</li>'}</ul>
@@ -316,10 +346,10 @@ export function renderPair(root, ctx) {
     });
     ctx.cleanup = () => diag.disconnect && diag.disconnect();
     $$('[data-rel]', root).forEach(btn => btn.addEventListener('click', () => {
+      $$('[data-rel]', root).forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       diag.setRel(groups[+btn.dataset.rel]);
-      const pairEl = $('#pair', root), r = pairEl.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > innerHeight) pairEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }));
+    $('#toDiagram', root).addEventListener('click', () => $('#pair', root).scrollIntoView({ behavior: 'smooth', block: 'center' }));
     $('#pa', root).addEventListener('change', e => { store.ui.pairA = e.target.value; if (store.ui.pairB === e.target.value) delete store.ui.pairB; store.saveUi(); ctx.rerender(); });
     $('#pb', root).addEventListener('change', e => { store.ui.pairB = e.target.value; store.saveUi(); ctx.rerender(); });
     $('#stage', root).addEventListener('change', e => { store.ui.pairStage = e.target.value; store.saveUi(); ctx.rerender(); });
@@ -329,7 +359,7 @@ export function renderPair(root, ctx) {
 }
 const relWhere = r => r.items.map(i => i.label || '').filter(Boolean).join(' · ');
 const topReason = (x, dim) => {
-  const rs = x.reasons.filter(r => (dim ? r.dim === dim : r.dim !== 'n') && r.delta).sort((p, q) => Math.abs(q.delta) - Math.abs(p.delta));
+  const rs = x.reasons.filter(r => (dim ? r.dim === dim : r.dim === 'f' || r.dim === 'r') && r.delta).sort((p, q) => Math.abs(q.delta) - Math.abs(p.delta));
   return rs.slice(0, 2).map(r => r.text).join('；');
 };
 
@@ -346,6 +376,7 @@ export function renderLearn(root) {
         <ul class="tgm">${Object.entries(GOD_MEANING).map(([k, v]) => `<li><b>${k}</b>${esc(v)}</li>`).join('')}</ul></div>
       <div class="card"><h3>地支关系查询</h3><p class="note">选两个或三个地支，看合、冲、刑、害、破、暗合、三合、三会。</p>
         <div class="sel"><select id="z1">${ZHI.map((z, i) => `<option ${i === 7 ? 'selected' : ''}>${z}</option>`).join('')}</select><span>×</span><select id="z2">${ZHI.map((z, i) => `<option ${i === 0 ? 'selected' : ''}>${z}</option>`).join('')}</select><span>×</span><select id="z3"><option value="">（可选）</option>${ZHI.map(z => `<option>${z}</option>`).join('')}</select></div>
+        <div class="learn-wheel" id="lwheel"></div>
         <ul class="relout" id="zout"></ul>
         <h3 style="margin-top:20px">天干关系查询</h3>
         <div class="sel"><select id="g1">${GAN.map((g, i) => `<option ${i === 3 ? 'selected' : ''}>${g}</option>`).join('')}</select><span>×</span><select id="g2">${GAN.map((g, i) => `<option ${i === 8 ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
@@ -364,8 +395,10 @@ export function renderLearn(root) {
     const cs = [$('#z1', root).value, $('#z2', root).value, $('#z3', root).value].filter(Boolean);
     const items = cs.map((c, i) => ({ key: 'z' + i, char: c, part: 'zhi', owner: 'A', col: 'ymd'[i], label: c }));
     const rs = sortRelations(findRelations(items, 'internal', S()));
+    lw.setNatal(cs.map((z, i) => ({ zhi: z, labels: [String(i + 1)] })).filter((p, i, a) => a.findIndex(q => q.zhi === p.zhi) === i), rs.filter(r => r.kind === 'zhi').map(toWheelRel));
     $('#zout', root).innerHTML = rs.length ? rs.map(r => `<li>${toneChip(r.tone, r.type)}${esc(r.name)} ${ruleLink(r.rule)}</li>`).join('') : '<li class="muted">没有明显的合冲刑害</li>';
   };
+  const lw = createWheel($('#lwheel', root), { title: '所选地支在地支盘上的位置' });
   ['#z1', '#z2', '#z3'].forEach(id => $(id, root).addEventListener('change', drawZ));
   drawZ();
   const drawG = () => {

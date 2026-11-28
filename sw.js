@@ -1,9 +1,10 @@
 // Offline cache for the app shell. Bump VERSION when files change.
-const VERSION = 'bazi-v1';
+const VERSION = 'bazi-v2';
 const FILES = ['./', './index.html', './styles.css', './manifest.webmanifest', './vendor/lunar.js',
-  './src/ui/app.js', './src/ui/views.js', './src/ui/components.js', './src/ui/store.js',
+  './src/ui/app.js', './src/ui/views.js', './src/ui/components.js', './src/ui/store.js', './src/ui/wheel.js', './src/ui/explorer.js',
   './src/core/tables.js', './src/core/config.js', './src/core/calendar.js', './src/core/relations.js', './src/core/shensha.js',
-  './src/core/strength.js', './src/core/personal.js', './src/core/match.js', './src/core/timing.js', './src/core/prompt.js',
+  './src/core/strength.js', './src/core/personal.js', './src/core/match.js', './src/core/timing.js', './src/core/prompt.js', './src/core/career.js', './src/core/summary.js',
+  './fonts/ganzhi-serif-black.woff',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

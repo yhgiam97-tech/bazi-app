@@ -5,6 +5,7 @@ import { chartItems, findRelations, sortRelations, branchRelation } from './rela
 import { chartShensha, periodShensha } from './shensha.js';
 import { yearGanZhi, dayunAt, monthsOfYear } from './calendar.js';
 import { WEIGHTS } from './config.js';
+import { wealthProfile, careerProfile, rateWealthCareer } from './career.js';
 
 export function spouseInfo(chart) {
   const male = chart.gender !== 'F';
@@ -34,7 +35,10 @@ export function analyzePerson(chart, s) {
   const spouse = spouseInfo(chart);
   const internal = sortRelations(findRelations(chartItems(chart, 'A'), 'internal', s));
   const shensha = chartShensha(chart, s);
-  return { chart, strength: st, yong: ys, spouse, internal, shensha, totals: elementTotals(chart) };
+  const A = { chart, strength: st, yong: ys, spouse, internal, shensha, totals: elementTotals(chart) };
+  A.wealth = wealthProfile(A);
+  A.career = careerProfile(A);
+  return A;
 }
 
 const label3 = (v, good = WEIGHTS.bands.good, bad = WEIGHTS.bands.bad) => (v >= good ? '利' : v <= bad ? '忌' : '平');
@@ -43,8 +47,8 @@ const label3 = (v, good = WEIGHTS.bands.good, bad = WEIGHTS.bands.bad) => (v >= 
 export function ratePeriod(A, gz, s, ctx = {}) {
   const W = WEIGHTS.rate, chart = A.chart, dm = chart.dm;
   const reasons = [];
-  let f = 0, r = 0;
-  const add = (dim, delta, text, rule) => { if (dim === 'f') f += delta; else r += delta; reasons.push({ dim, delta, text, rule }); };
+  const sc = { f: 0, r: 0, w: 0, c: 0, n: 0 };
+  const add = (dim, delta, text, rule) => { sc[dim] += delta; reasons.push({ dim, delta, text, rule }); };
   const [g, z] = [gz[0], gz[1]];
   // --- fortune: 用神 / 忌神 of the stem and the branch ---
   const elRate = (wx, where) => {
@@ -88,7 +92,8 @@ export function ratePeriod(A, gz, s, ctx = {}) {
     if (holds && rr.includes('六冲')) add('r', -W.spouseStarHe * 0.8, `${z}冲${p.zhi}，冲动其中的配偶星`, 'R-spouse');
   }
   // --- romance: 神煞 ---
-  for (const n of periodShensha(chart, z, s).filter(n => ['红鸾', '天喜', '桃花'].includes(n))) add('r', W.love, `${z}是${n}`, n === '桃花' ? 'R-ss-taohua' : 'R-ss-hongluan');
+  const pss = periodShensha(chart, z, s);
+  for (const n of pss.filter(n => ['红鸾', '天喜', '桃花'].includes(n))) add('r', W.love, `${z}是${n}`, n === '桃花' ? 'R-ss-taohua' : 'R-ss-hongluan');
   // --- romance: 比劫合配偶星 (竞争者) ---
   const rival = (a, b) => GAN_HE.some(h => (h[0] === a && h[1] === b) || (h[1] === a && h[0] === b));
   for (const c of ['y', 'm', 'h']) {
@@ -97,6 +102,8 @@ export function ratePeriod(A, gz, s, ctx = {}) {
     if (GOD_GROUP[gg] === sp.grp && GOD_GROUP[tenGod(dm, p.gan)] === '比劫' && rival(g, p.gan)) add('r', W.rivalHe, `${g}（配偶星）被原局${p.gan}（${tenGod(dm, p.gan)}）合住：有竞争或"朋友区"`, 'R-gan-zhenghe');
     if (GOD_GROUP[gg] === '比劫' && GOD_GROUP[tenGod(dm, p.gan)] === sp.grp && rival(g, p.gan)) add('r', W.rivalHe, `${g}（${gg}）合走原局配偶星${p.gan}：有竞争`, 'R-gan-zhenghe');
   }
+  // --- 财富 / 事业 ---
+  if (A.wealth && A.career) rateWealthCareer(A, gz, add, s, { tianyi: pss.includes('天乙贵人'), yima: pss.includes('驿马') });
   // --- 大运 context ---
   if (ctx.dayunGz) {
     const dz = ctx.dayunGz[1], rs = branchRelation(z, dz, s);
@@ -105,8 +112,10 @@ export function ratePeriod(A, gz, s, ctx = {}) {
   }
   const activated = reasons.some(x => x.dim === 'r' && Math.abs(x.delta) >= 0.6);
   return {
-    gz, fortune: { score: round(f), label: label3(f) },
-    romance: { score: round(r), label: r >= 1 ? '旺' : r <= -1 ? '扰' : '平', activated },
+    gz, fortune: { score: round(sc.f), label: label3(sc.f) },
+    romance: { score: round(sc.r), label: sc.r >= 1 ? '旺' : sc.r <= -1 ? '扰' : '平', activated },
+    career: { score: round(sc.c), label: label3(sc.c) },
+    wealth: { score: round(sc.w), label: label3(sc.w) },
     reasons,
   };
 }

@@ -5,6 +5,9 @@ import { chartItems, periodItems, findRelations, branchRelation } from '../src/c
 import { chartShensha, _test as SS } from '../src/core/shensha.js';
 import { analyzePerson, ratePeriod } from '../src/core/personal.js';
 import { DEFAULT_SETTINGS as S } from '../src/core/config.js';
+import { CAI_KU, careerProfile, wealthProfile, canCarry } from '../src/core/career.js';
+import { summarize, STEM_IMAGE, WX_COLOR, WX_DIR } from '../src/core/summary.js';
+import { yearTable } from '../src/core/personal.js';
 
 const results = [];
 const test = (name, fn) => {
@@ -105,6 +108,48 @@ test('analysis runs and gives labels', () => {
   ok(A.yong.yong.length >= 2);
   const r = ratePeriod(A, '丙午', S0, { kind: 'year' });
   ok(['利', '平', '忌'].includes(r.fortune.label));
+});
+
+// ---- 财富 / 事业 / summary (H-wealth, H-career, H-summary) ----
+const fake = (gender, ps) => {
+  const pillars = Object.fromEntries(Object.entries(ps).map(([k, gz]) => [k, { gan: gz[0], zhi: gz[1], gz }]));
+  return { dm: pillars.d.gan, gender, hourKnown: true, pillars, birthYear: 1990, dayun: [], profile: { date: '1990-01-01' } };
+};
+test('财库 = 墓 of 财: 木戌 火丑 土辰 金未 水戌', () => {
+  const ku = dm => CAI_KU[T.groupWx(T.ganWx(dm), '财')];
+  eq(['甲', '丙', '戊', '庚', '壬'].map(ku), ['戌', '丑', '辰', '未', '戌']);
+});
+test('伤官见官 without 印 is flagged as a career risk', () => {
+  const A = analyzePerson(fake('M', { y: '丁卯', m: '辛未', d: '甲子', h: '丙寅' }), S0);
+  ok(A.career.risks.some(r => r.t.includes('伤官见官')), JSON.stringify(A.career.risks));
+});
+test('a 财 stem year adds to 财富; sign follows 身能任财', () => {
+  const A = analyzePerson(buildChart(P('1990-05-05', '08:00'), S0), S0);
+  const caiStem = T.GAN.find(g => T.tenGod(A.chart.dm, g) === '正财');
+  const r = ratePeriod(A, caiStem + '子', S0, { kind: 'year' });
+  const w = r.reasons.filter(x => x.dim === 'w' && x.text.includes('财星'));
+  ok(w.length === 1, JSON.stringify(r.reasons));
+  eq(w[0].delta, canCarry(A) ? 1.2 : 0.4);
+  ok(['利', '平', '忌'].includes(r.wealth.label) && ['利', '平', '忌'].includes(r.career.label));
+});
+test('a year branch that 冲 the month branch flags a job change', () => {
+  const A = analyzePerson(buildChart(P('1990-05-05', '08:00'), S0), S0);
+  const mz = A.chart.pillars.m.zhi, cz = T.ZHI[(T.zi(mz) + 6) % 12];
+  const r = ratePeriod(A, '甲' + cz, S0, { kind: 'year' });
+  ok(r.reasons.some(x => x.dim === 'c' && x.text.includes('冲月令')), JSON.stringify(r.reasons));
+});
+test('summary: 滴天髓 image, 用神 colour and direction', () => {
+  const A = analyzePerson(buildChart(P('1990-05-05', '08:00'), S0), S0);
+  const ys = yearTable(A, 2026, 10, S0);
+  const sm = summarize(A, ys, { year: 2026 });
+  eq(sm.quote, STEM_IMAGE[A.chart.dm][0]);
+  eq(sm.yi[0].color, WX_COLOR[A.yong.yong[0].wx]); eq(sm.yi[0].dir, WX_DIR[A.yong.yong[0].wx]);
+  eq(sm.thisYear.year, 2026); eq(sm.thisYear.dims.length, 4);
+  ok(Object.values(sm.best).every(l => l.every(y => y >= 2026 && y < 2036)));
+});
+test('wealth profile always has a level and a note', () => {
+  const A = analyzePerson(buildChart(P('1985-11-20', '16:10'), S0), S0);
+  ok(['财旺能任', '财多身弱', '身强财弱', '财身平衡'].includes(A.wealth.level)); ok(A.wealth.notes.length >= 1);
 });
 
 // optional private checks (git-ignored): tests/local/private.js

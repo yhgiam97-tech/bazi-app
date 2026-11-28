@@ -14,19 +14,23 @@ function personBlock(P, title) {
     `用神（启发式）：${y.yong.map(v => `${v.name}（${v.grp}）`).join('、')}；忌：${y.ji.map(v => v.name).join('、')}${y.tiaohou ? '；' + y.tiaohou : ''}`,
     `配偶星：${P.spouse.wxName}（${P.spouse.starNames}）；夫妻宫：${P.spouse.palace.zhi}（${P.spouse.palace.god}）`,
     `原局关系：${P.internal.filter(r => !r.minor).map(r => r.name).join('、') || '无'}`,
+    ...(P.wealth ? [`财富（启发式）：${P.wealth.level}；${P.wealth.style}；${P.wealth.notes.map(n => n.t).join('；')}`] : []),
+    ...(P.career ? [`事业（启发式）：${[...P.career.themes, ...P.career.risks].map(n => n.t).join('；')}`] : []),
     `神煞：${ss.join('、') || '无'}`,
     `大运：${c.dayun.slice(0, 8).map(d => `${d.gz}(${d.startYear}–${d.endYear})`).join(' ')}`,
   ].join('\n');
 }
 
-export function personalPrompt(P, years) {
+const sc = x => (x ? `${x.label}(${x.score})` : '—');
+export function personalPrompt(P, years, sm) {
   return [
     '请根据下面的八字数据（由排盘工具计算），帮我做更深入的分析。强弱、用神和评分是工具的启发式结果，请独立判断，有不同意见请指出。',
     personBlock(P, '命主'),
-    '## 流年（工具评分：运势 / 感情）',
-    ...years.map(y => `${y.year} ${y.gz}：运势${y.fortune.label}(${y.fortune.score}) 感情${y.romance.label}(${y.romance.score})；${y.reasons.map(r => r.text).join('；')}`),
+    ...(sm ? [`工具的总览：${sm.self}`, `宜：${sm.yi.map(v => `${v.name}（颜色${v.color}，方位${v.dir}）`).join('；')}`] : []),
+    '## 流年（工具评分：运势 / 事业 / 财富 / 感情）',
+    ...years.map(y => `${y.year} ${y.gz}：运势${sc(y.fortune)} 事业${sc(y.career)} 财富${sc(y.wealth)} 感情${sc(y.romance)}；${y.reasons.map(r => r.text).join('；')}`),
     '',
-    '请重点说明：性格与格局、事业财运走势、感情与婚姻的时间点，以及你不同意工具的地方。',
+    '请重点说明：性格与格局、事业和财运的走势与适合的方向、感情与婚姻的时间点，以及你不同意工具的地方。',
   ].join('\n');
 }
 

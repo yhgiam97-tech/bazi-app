@@ -28,13 +28,39 @@ async def run_case(b, base, w, h, scheme, problems):
     await no_hscroll('profiles'); await shot('profiles')
     await pg.click('.pcard a.btn'); await pg.wait_for_selector('.pillars')
     await pg.click('.pillars .ch >> nth=1'); await pg.wait_for_timeout(100)
-    await pg.click('tr.yr >> nth=0'); await pg.wait_for_selector('.mlist')
+    await pg.wait_for_selector('.wheel .w-mark circle')
+    # explorer: tap a year, the wheel marker and detail follow; drag across the strip
+    await pg.click('.yc >> nth=3'); await pg.wait_for_timeout(900)
+    pressed = await pg.evaluate("[...document.querySelectorAll('.yc')].findIndex(b => b.getAttribute('aria-pressed') === 'true')")
+    if pressed != 3: problems.append(f'{tag} explorer: tap selected {pressed}')
+    box = await pg.locator('#xpCols').bounding_box()
+    await pg.mouse.move(box['x'] + 10, box['y'] + 40); await pg.mouse.down()
+    await pg.mouse.move(box['x'] + box['width'] - 10, box['y'] + 40, steps=8); await pg.mouse.up(); await pg.wait_for_timeout(300)
+    last = await pg.evaluate("document.querySelectorAll('.yc').length - 1")
+    pressed = await pg.evaluate("[...document.querySelectorAll('.yc')].findIndex(b => b.getAttribute('aria-pressed') === 'true')")
+    if pressed != last: problems.append(f'{tag} explorer: drag ended on {pressed}, expected {last}')
+    await pg.click('.mc >> nth=2'); await pg.wait_for_selector('#xpMd .reasons')
+    # paging keeps the reader in place
+    await pg.locator('#xpNext').scroll_into_view_if_needed(); y0 = (await pg.locator('#xpNext').bounding_box())['y']
+    await pg.click('#xpNext'); await pg.wait_for_timeout(300)
+    y1 = (await pg.locator('#xpNext').bounding_box())['y']
+    if abs(y1 - y0) > 4: problems.append(f'{tag} explorer paging moved the buttons {y0}->{y1}')
+    await pg.click('#xpNow'); await pg.wait_for_timeout(900)
     await no_hscroll('personal'); await shot('personal')
     await pg.goto(base + '/index.html#pair'); await pg.wait_for_selector('#pair'); await pg.wait_for_timeout(300)
     n = await pg.evaluate("document.querySelectorAll('#lines path.ln').length")
     if n == 0: problems.append(f'{tag} pair: no lines drawn')
     btn = await pg.query_selector('[data-rel]')
-    if btn: await btn.click(); await pg.wait_for_timeout(200)
+    if btn:
+        await btn.scroll_into_view_if_needed(); y0 = (await btn.bounding_box())['y']
+        await btn.click(); await pg.wait_for_timeout(300)
+        y1 = (await btn.bounding_box())['y']
+        if abs(y1 - y0) > 4: problems.append(f'{tag} pair: relation click moved the button {y0}->{y1}')
+    # changing a select re-renders but must not jump to the top
+    await pg.locator('#stage').scroll_into_view_if_needed(); y0 = (await pg.locator('#stage').bounding_box())['y']
+    await pg.select_option('#stage', 'official'); await pg.wait_for_timeout(400)
+    y1 = (await pg.locator('#stage').bounding_box())['y']
+    if abs(y1 - y0) > 40: problems.append(f'{tag} pair: stage change moved the select {y0}->{y1}')
     await no_hscroll('pair'); await shot('pair')
     await pg.goto(base + '/index.html#learn'); await pg.wait_for_selector('#tgsS'); await no_hscroll('learn'); await shot('learn')
     await pg.goto(base + '/index.html#settings'); await pg.wait_for_selector('#sform'); await no_hscroll('settings'); await shot('settings')
