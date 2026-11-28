@@ -37,6 +37,16 @@ export function applyTheme(t) {
 darkMq?.addEventListener?.('change', () => { if (store.theme === 'system') applyTheme(); });
 applyTheme();
 
+// a table wider than the screen fades out on the side it continues past, so it reads as "swipe for more"
+const edgeFade = el => {
+  const more = el.scrollWidth - el.clientWidth > 2;
+  el.classList.toggle('fade-r', more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  el.classList.toggle('fade-l', more && el.scrollLeft > 2);
+};
+const fadeRo = typeof ResizeObserver === 'function' ? new ResizeObserver(es => es.forEach(e => edgeFade(e.target))) : null;
+document.addEventListener('scroll', e => { if (e.target?.classList?.contains('scroll')) edgeFade(e.target); }, true);
+if (fadeRo) new MutationObserver(() => $$('.scroll', main).forEach(el => fadeRo.observe(el))).observe(main, { childList: true, subtree: true });
+
 function route({ keep = false } = {}) {
   const y = window.scrollY;
   // the control that caused a rerender (a select, a button) stays at the same spot on screen and keeps focus

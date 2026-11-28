@@ -108,7 +108,8 @@ export function dayunBand(rows, opts) {
     if (r <= l) return '';
     const full = d.startYear >= S && d.endYear + 1 <= E && (E - S) <= 34;
     const now = today >= d.startYear && today < d.endYear + 1;
-    return `<div class="seg${now ? ' now' : ''}" style="left:${pc(l)}%;width:${pc(r) - pc(l)}%" title="${esc(d.gz)} ${d.startYear}–${d.endYear}">${esc(d.gz)}${full ? ` ${d.startYear}–${String(d.endYear).slice(2)}` : ''}</div>`;
+    const cut = pc(r) - pc(l) < 12;  // under ~12% of the track there's no room for two characters on a phone
+    return `<div class="seg${now ? ' now' : ''}" style="left:${pc(l)}%;width:${pc(r) - pc(l)}%" title="${esc(d.gz)} ${d.startYear}–${d.endYear}">${cut ? '' : esc(d.gz)}${full ? ` ${d.startYear}–${String(d.endYear).slice(2)}` : ''}</div>`;
   }).join('');
   const marks = (opts.windows || []).map(w => `<div class="win" style="left:${pc(w[0])}%;width:${pc(w[1]) - pc(w[0])}%"></div>`).join('') + `<div class="today" style="left:${pc(today)}%"></div>`;
   const ticks = [];

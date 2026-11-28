@@ -236,9 +236,9 @@ export function renderPersonal(root, ctx) {
         <section class="sec" id="s-dayun">
           <h2>${cur ? L(`现在走${esc(cur.gz)}大运（${cur.startYear}–${cur.endYear}）`, `Current luck pillar: ${esc(cur.gz)} (${cur.startYear}–${cur.endYear})`) : L('大运', 'Luck pillars 大运')}</h2>
           <p class="sub">${L('大运十年一换，年龄按虚岁。红色刻度是今年。', 'Luck pillars change every ten years; ages are counted the Chinese way (虚岁). The red mark is this year.')}</p>
-          ${dayunBand([{ label: L('大运', 'Luck'), list: c.dayun }], { from: Math.max(c.dayun[0].startYear - 2, c.birthYear), to: Math.min(c.dayun[0].startYear + 62, c.dayun[c.dayun.length - 1].endYear + 1), today: THIS_YEAR + 0.9 })}
-          <div class="scroll"><table class="tbl dytbl"><thead><tr><th>${L('大运', 'Pillar')}</th><th>${L('年份', 'Years')}</th><th>${L('虚岁', 'Age')}</th><th>${L('十神', 'Ten gods')}</th>${DIM_KEYS.map(k => `<th>${dimName(k)}</th>`).join('')}</tr></thead><tbody>
-          ${c.dayun.slice(0, 9).map(d => { const r = ratePeriodSafe(A, d.gz); return `<tr class="${d === cur ? 'now' : ''}"><td class="gz"><b class="${wxClass(d.gz[0])}">${d.gz[0]}</b><b class="${wxClass(d.gz[1])}">${d.gz[1]}</b></td><td class="nowrap">${d.startYear}–${d.endYear}</td><td class="nowrap">${d.startAge}–${d.endAge}</td><td class="nowrap">${esc(te(tenGod(c.dm, d.gz[0])))} / ${esc(te(tenGodZhi(c.dm, d.gz[1])))}</td>${DIM_KEYS.map(k => `<td>${rateChip(r[k].label)}</td>`).join('')}</tr>`; }).join('')}
+          ${dayunBand([{ label: L('大运', 'Luck'), list: c.dayun }], { from: Math.max(c.dayun[0].startYear - 2, c.birthYear), to: Math.max(...c.dayun.filter(d => d.endYear + 1 <= c.dayun[0].startYear + 62).map(d => d.endYear + 1)), today: THIS_YEAR + 0.9 })}
+          <div class="scroll"><table class="tbl dytbl"><thead><tr><th>${L('大运', 'Pillar')}</th><th>${L('年份', 'Years')}</th><th>${L('十神', 'Ten gods')}</th>${DIM_KEYS.map(k => `<th>${dimName(k)}</th>`).join('')}</tr></thead><tbody>
+          ${c.dayun.slice(0, 9).map(d => { const r = ratePeriodSafe(A, d.gz); return `<tr class="${d === cur ? 'now' : ''}"><td class="gz"><b class="${wxClass(d.gz[0])}">${d.gz[0]}</b><b class="${wxClass(d.gz[1])}">${d.gz[1]}</b></td><td class="nowrap">${d.startYear}–${d.endYear}<small>${L(`${d.startAge}–${d.endAge} 岁`, `age ${d.startAge}–${d.endAge}`)}</small></td><td class="tg2"><span>${esc(te(tenGod(c.dm, d.gz[0])))}</span><span>${esc(te(tenGodZhi(c.dm, d.gz[1])))}</span></td>${DIM_KEYS.map(k => `<td>${rateChip(r[k].label)}</td>`).join('')}</tr>`; }).join('')}
           </tbody></table></div>
         </section>
       </div>
