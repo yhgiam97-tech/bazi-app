@@ -11,8 +11,9 @@ import { summarize } from '../core/summary.js';
 import { explainRelation } from '../core/explain.js';
 import { mountExplorer } from './explorer.js';
 import { createWheel, toWheelRel } from './wheel.js';
-import { openSheet, shareProfiles, importSheet, ICON } from './sheet.js';
-import { store, newId, sanitize, CITIES, SAMPLES } from './store.js';
+import { openSheet, shareProfiles, importSheet, scanSheet, ICON } from './sheet.js';
+import { store, newId, sanitize, SAMPLES } from './store.js';
+import { cityFieldHtml, wireCityField } from './cityfield.js';
 import { esc, $, $$, wxClass, ruleLink, RULES_URL, toneChip, rateChip, pillarGrid, pillarCards, charInfo, elementBars, dayunBand, pairDiagramHtml, mountPairDiagram, copyText, COLNAME, groupRelations } from './components.js';
 
 const THIS_YEAR = new Date().getFullYear();
@@ -32,7 +33,7 @@ export function renderProfiles(root, ctx) {
   <section class="page">
     <header class="ph"><h1>命盘</h1>
       <div class="actions"><button type="button" class="btn" id="newBtn">新建档案</button></div>
-      <p>档案只存在这台设备上。换手机、换电脑，用"分享到其他设备"扫码就能带过去。</p></header>
+      <p>档案只存在这台设备上。换手机、换电脑：在旧设备上点"分享"，在新设备上点"扫码导入"。</p></header>
     <div id="formWrap"></div>
     <ul class="plist" id="cards">${list.length ? list.map(p => {
       let A = null; try { A = analyze(p); } catch { /* bad date */ }
@@ -52,7 +53,8 @@ export function renderProfiles(root, ctx) {
     ${list.length >= 2 ? `<p class="next"><a class="btn ghost" href="#pair">选两份档案合婚</a></p>` : ''}
     <div class="io">
       ${list.length ? `<button type="button" class="btn ghost" id="shareAll">${ICON.share}分享全部到其他设备</button>` : ''}
-      <button type="button" class="btn ghost" id="importBtn">${ICON.file}从其他设备导入</button>
+      <button type="button" class="btn ghost" id="scanBtn">${ICON.scan}扫码导入</button>
+      <button type="button" class="btn ghost" id="importBtn">${ICON.file}其他导入方式</button>
     </div>
   </section>`;
   const openForm = p => renderForm($('#formWrap', root), p, ctx);
@@ -62,6 +64,7 @@ export function renderProfiles(root, ctx) {
   $('#sampleBtn', root)?.addEventListener('click', () => { SAMPLES.forEach(p => store.upsert(sanitize(p))); ctx.rerender(); });
   $('#shareAll', root)?.addEventListener('click', () => shareProfiles(store.profiles, `全部 ${store.profiles.length} 份档案`));
   $('#importBtn', root).addEventListener('click', () => importSheet(() => ctx.rerender()));
+  $('#scanBtn', root).addEventListener('click', () => scanSheet(() => ctx.rerender()));
   $$('[data-more]', root).forEach(b => b.addEventListener('click', () => {
     const p = store.get(b.dataset.more);
     openSheet(p.name, `<div class="menu">
@@ -105,11 +108,12 @@ function renderForm(wrap, p, ctx) {
       <label class="inline"><input type="checkbox" id="f-unk" ${v.time ? '' : (p ? 'checked' : '')}>时辰未知</label>
     </div><p class="hint">不知道时辰也可以排，只是少了时柱。</p></fieldset>
     <fieldset class="fs" data-step="4"><legend>在哪里出生？</legend><div class="grid-f">
-      <label>出生地<select id="f-city"><option value="">选择城市（用于真太阳时）</option>${CITIES.map(c => `<option value="${esc(c[0])}" ${v.place.name === c[0] ? 'selected' : ''}>${esc(c[0])}</option>`).join('')}<option value="__custom" ${v.place.name && !CITIES.some(c => c[0] === v.place.name) ? 'selected' : ''}>其他（手动填经度）</option></select></label>
-      <label>经度（东经为正）<input type="number" id="f-lon" step="0.01" min="-180" max="180" value="${v.place.lon}" placeholder="例如 101.69"></label>
-      <label>出生时的时区（UTC±）<input type="number" id="f-tz" step="0.5" min="-12" max="14" value="${v.place.tz}"></label>
+      ${cityFieldHtml(v.place.name === '自定义' ? '' : v.place.name)}
+      <label>经度（东经为正，西经为负）<input type="number" id="f-lon" step="0.01" min="-180" max="180" inputmode="decimal" value="${v.place.lon}" placeholder="例如 114.17"></label>
+      <label>出生时的时区（UTC±）<input type="number" id="f-tz" step="0.25" min="-12" max="14" inputmode="decimal" value="${v.place.tz}"></label>
       <label class="inline"><input type="checkbox" id="f-dst" ${v.place.dst ? 'checked' : ''}>出生时实行夏令时</label>
     </div>
+    <p class="hint city-note" id="f-city-note" aria-live="polite"></p>
     <p class="hint">时区要填<b>出生当时</b>的：例如马来西亚半岛 1982 年以前是 UTC+7.5，中国 1986–1991 年夏季有夏令时。</p></fieldset>
     <div class="preview" id="fprev" aria-live="polite"></div>
     <p class="formerr" id="ferr" role="alert"></p>
@@ -142,12 +146,12 @@ function renderForm(wrap, p, ctx) {
     const lunar = $('input[name=cal]:checked', f).value === 'lunar';
     const pad = n => String(n).padStart(2, '0');
     const date = lunar ? `${$('#f-ly', f).value}-${pad($('#f-lm', f).value)}-${pad($('#f-ld', f).value)}` : $('#f-date', f).value;
-    const city = $('#f-city', f).value;
+    const city = $('#f-city', f).value.trim();
     return sanitize({
       id: v.id || newId(), name: $('#f-name', f).value.trim() || '未命名', gender: $('input[name=g]:checked', f).value,
       calendar: lunar ? 'lunar' : 'solar', leap: $('#f-leap', f).checked, date,
       time: $('#f-unk', f).checked ? '' : $('#f-time', f).value,
-      place: { name: city === '__custom' ? '自定义' : city, lon: $('#f-lon', f).value === '' ? '' : Number($('#f-lon', f).value), tz: Number($('#f-tz', f).value || 8), dst: $('#f-dst', f).checked },
+      place: { name: city, lon: $('#f-lon', f).value === '' ? '' : Number($('#f-lon', f).value), tz: Number($('#f-tz', f).value || 8), dst: $('#f-dst', f).checked },
       note: v.note,
     });
   };
@@ -165,11 +169,7 @@ function renderForm(wrap, p, ctx) {
       return p2;
     } catch (e) { prev.innerHTML = ''; err.textContent = '这个日期排不出来：' + (e.message || '请检查'); return null; }
   };
-  $('#f-city', f).addEventListener('change', e => {
-    const c = CITIES.find(x => x[0] === e.target.value);
-    if (c) { $('#f-lon', f).value = c[1]; $('#f-tz', f).value = c[2]; }
-    preview();
-  });
+  wireCityField(f, { lon: $('#f-lon', f), tz: $('#f-tz', f), note: $('#f-city-note', f), onChange: () => preview() });
   f.addEventListener('input', preview);
   f.addEventListener('change', () => { syncCal(); syncUnk(); preview(); });
   $('#fcancel', f).addEventListener('click', () => { wrap.innerHTML = ''; if (ctx.editId) location.hash = '#profiles'; });

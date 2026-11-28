@@ -38,5 +38,11 @@
   "categories": [
     "lifestyle",
     "education"
-  ]
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  }
 }

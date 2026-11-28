@@ -418,7 +418,16 @@ body.locked .foot { display: none; }
 .menu-item:hover { background: var(--soft); }
 .menu-item:focus-visible { outline: 2px solid var(--ink); }
 .menu-item.danger { color: var(--bad); }
+.scan-box { position: relative; aspect-ratio: 1; width: min(100%, 360px); margin: 6px auto 4px; border-radius: 16px; overflow: hidden; background: #000; }
+.scan-box[hidden] { display: none; }
+.scan-box video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-aim { position: absolute; inset: 14%; border-radius: 14px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .38); outline: 2px solid rgba(255, 255, 255, .9); }
+#scActs[hidden] { display: none; }
+.app-hint { margin-bottom: 14px; border: 1px solid color-mix(in srgb, var(--seal) 35%, var(--line)); background: color-mix(in srgb, var(--seal) 5%, var(--soft)); }
+.app-hint h2, #imBox h2 { font-size: 17px; margin: 0 0 6px; }
+.app-hint p { margin: 6px 0; }
 .im-list { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 4px; }
+.im-list label { display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--ink); }
 .im-list label span { display: grid; }
 .im-list small { color: var(--mute); }
 @keyframes sheetUp { from { transform: translateY(100%); } }
@@ -463,6 +472,18 @@ fieldset legend { font-size: 14px; color: var(--mute); margin-bottom: 4px; }
 .form.is-lunar .lunar-only { display: grid; }
 .form.is-lunar .solar-only { display: none; }
 .hint { font-size: 13px; color: var(--mute); margin-top: 10px; }
+.combo { position: relative; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--mute); }
+.combo input { width: 100%; box-sizing: border-box; }
+.combo-list { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; max-height: min(320px, 46vh); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--raise); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.combo-list [role=option] { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 8px; min-height: 44px; padding: 8px 10px; border-radius: 9px; cursor: pointer; color: var(--ink); font-size: 15px; box-sizing: border-box; align-content: center; }
+.combo-list [role=option] small { color: var(--mute); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-list [aria-selected=true], .combo-list [role=option]:hover { background: var(--soft); }
+.combo-tz { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+.combo-head { font-size: 12px; color: var(--mute); padding: 6px 10px 2px; }
+.combo-free { border-top: 1px solid var(--line); border-radius: 0 0 9px 9px !important; }
+.city-note:empty { display: none; }
+.city-note { color: var(--ink); background: var(--soft); border-radius: var(--r); padding: 10px 12px; }
 .preview { margin-top: 10px; padding: 12px 14px; border-radius: var(--r); background: var(--soft); min-height: 64px; }
 .formerr { color: var(--bad); font-size: 14px; min-height: 1.2em; }
 .settings { display: grid; gap: 12px; max-width: 720px; }

@@ -3,6 +3,7 @@ import qrcode from '../../vendor/qrcode.mjs';
 import { encodeProfiles, decodeProfiles, shareLink } from '../core/share.js';
 import { store, sanitize } from './store.js';
 import { esc, copyText } from './components.js';
+import { startScanner, scanImageFile } from './scan.js';
 
 export function openSheet(title, bodyHtml, onMount) {
   const d = document.createElement('dialog');
@@ -28,6 +29,8 @@ export const ICON = {
   trash: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"/></svg>',
   copy: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M4 13V5a1 1 0 0 1 1-1h8"/></svg>',
   file: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3"/></svg>',
+  scan: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3M3 10h14"/></svg>',
+  image: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 13l4-4 4 4 2-2 4 4"/><circle cx="13" cy="8" r="1.3"/></svg>',
   chev: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>',
 };
 
@@ -57,7 +60,7 @@ export async function shareProfiles(list, label) {
   openSheet(`分享到其他设备`, `
     <p class="sheet-sub">${esc(label)}</p>
     <div class="share-qr">${qr}</div>
-    <p class="note center">用另一台手机的相机扫码，打开后输入访问密码，再点"导入"。</p>
+    <p class="note center">在另一台设备上打开八字命盘，点"扫码导入"扫这个码。<br>没装应用的话，用相机扫码也行：会在浏览器里打开。</p>
     <div class="share-acts">
       ${canShare ? `<button type="button" class="btn" id="shLink">${ICON.share}发送链接…</button>` : ''}
       <button type="button" class="btn ${canShare ? 'ghost' : ''}" id="shCopy">${ICON.copy}复制链接</button>
@@ -80,22 +83,66 @@ export async function shareProfiles(list, label) {
   });
 }
 
-// Import from a pasted code/link or a backup file: preview first, then merge.
+// Import from a scanned QR code, a pasted code/link or a backup file: preview first, then merge.
 export function importSheet(onDone) {
   openSheet('从其他设备导入', `
-    <label class="fld">粘贴分享链接或分享码<textarea id="imCode" rows="3" placeholder="https://…#import=…"></textarea></label>
-    <div class="share-acts"><button type="button" class="btn" id="imGo">读取</button><label class="btn ghost file">${ICON.file}选择备份文件<input type="file" id="imFile" accept="application/json,.json"></label></div>
+    <div class="share-acts">
+      <button type="button" class="btn" id="imScan">${ICON.scan}扫码导入</button>
+      <label class="btn ghost file">${ICON.file}选择备份文件<input type="file" id="imFile" accept="application/json,.json"></label>
+    </div>
+    <label class="fld">或者粘贴分享链接<textarea id="imCode" rows="3" placeholder="https://…#import=…"></textarea></label>
+    <div class="share-acts"><button type="button" class="btn ghost" id="imGo">读取链接</button></div>
     <p class="note" id="imMsg" role="status"></p><div id="imPrev"></div>`, (d, close) => {
     const msg = t => { d.querySelector('#imMsg').textContent = t; };
     const show = list => previewInto(d.querySelector('#imPrev'), list, () => { close(); onDone?.(); });
-    d.querySelector('#imGo').addEventListener('click', async () => {
-      try { show(await decodeProfiles(d.querySelector('#imCode').value)); msg(''); } catch (e) { msg(e.message); }
-    });
+    const readCode = async quiet => {
+      try { show(await decodeProfiles(d.querySelector('#imCode').value)); msg(''); } catch (e) { if (!quiet) msg(e.message); }
+    };
+    d.querySelector('#imScan').addEventListener('click', () => { close(); setTimeout(() => scanSheet(onDone), 200); });
+    d.querySelector('#imGo').addEventListener('click', () => readCode(false));
+    // a pasted link reads itself
+    d.querySelector('#imCode').addEventListener('input', e => { if (/import=|^[zj][A-Za-z0-9_-]{16,}$/.test(e.target.value.trim())) readCode(true); });
     d.querySelector('#imFile').addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       try { const data = JSON.parse(await f.text()); const list = Array.isArray(data) ? data : data.profiles; if (!Array.isArray(list)) throw new Error('文件里没有档案列表'); show(list); msg(''); }
       catch (err) { msg('读不了这个文件：' + err.message); }
     });
+  });
+}
+
+// Camera scanner inside the app, so the profiles land in this app's storage (not Safari's).
+export function scanSheet(onDone) {
+  openSheet('扫码导入', `
+    <div class="scan-box" id="scBox"><video id="scVid" playsinline muted aria-label="相机画面"></video><div class="scan-aim" aria-hidden="true"></div></div>
+    <p class="note center" id="scMsg" role="status">正在打开相机…</p>
+    <div class="share-acts" id="scActs">
+      <label class="btn ghost file">${ICON.image}从相册选二维码图片<input type="file" id="scImg" accept="image/*"></label>
+      <button type="button" class="btn ghost" id="scPaste">${ICON.copy}改用粘贴链接</button>
+    </div>
+    <div id="scPrev"></div>`, (d, close) => {
+    let stop = null;
+    const $d = q => d.querySelector(q);
+    const msg = t => { $d('#scMsg').textContent = t; };
+    d.addEventListener('close', () => stop?.());
+    const found = async text => {
+      let list;
+      try { list = await decodeProfiles(text); } catch { msg('这个二维码不是八字命盘的分享码。请扫"分享到其他设备"里的二维码。'); return false; }
+      stop?.();
+      $d('#scBox').hidden = true; $d('#scActs').hidden = true;
+      msg(`找到 ${list.length} 份档案。勾选后导入。`);
+      previewInto($d('#scPrev'), list, () => { close(); onDone?.(); });
+      return true;
+    };
+    startScanner($d('#scVid'), found)
+      .then(s => { stop = s; if (!d.isConnected || !d.open) s(); else if ($d('#scBox').hidden === false) msg('把二维码放进框里，认出来会自动读取。'); })
+      .catch(e => { $d('#scBox').hidden = true; msg(e.message); });
+    $d('#scImg').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      msg('正在识别图片…');
+      try { const text = await scanImageFile(f); if (!text) { msg('图片里没有认出二维码。换一张清楚一点的截图试试。'); return; } await found(text); }
+      catch (err) { msg('读不了这张图片：' + (err.message || '')); }
+    });
+    $d('#scPaste').addEventListener('click', () => { close(); setTimeout(() => importSheet(onDone), 200); });
   });
 }
 
@@ -113,9 +160,23 @@ export function previewInto(box, list, onDone) {
 }
 
 // #import=<code> page: what a scanned QR code or a shared link opens
+const inInstalledApp = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+
 export async function renderImport(root, code) {
-  root.innerHTML = `<section class="page"><header class="ph"><h1>导入档案</h1><p>这是别人从另一台设备分享给你的档案。导入后只保存在这台设备上。</p></header><div class="panel" id="imBox"><p class="note">正在读取…</p></div></section>`;
-  const box = root.querySelector('#imBox');
+  const inApp = inInstalledApp();
+  root.innerHTML = `<section class="page"><header class="ph"><h1>导入档案</h1><p>这是从另一台设备分享过来的档案。导入后只保存在这台设备上。</p></header>
+    ${inApp ? '' : `<div class="panel app-hint" id="appHint">
+      <h2>用的是主屏幕上的八字命盘？</h2>
+      <p>主屏幕上的应用和浏览器各存一份档案。在这里导入，档案只会出现在浏览器里，主屏幕应用里看不到。</p>
+      <p>要导入到应用里：打开主屏幕上的八字命盘，在"命盘"页点<b>扫码导入</b>，再扫一次二维码。也可以复制这个链接，到应用的"命盘"页点"其他导入方式"粘贴。</p>
+      <div class="actions"><button type="button" class="btn ghost" id="cpLink">${ICON.copy}复制链接</button></div>
+      <p class="note" id="cpMsg" role="status"></p>
+    </div>`}
+    <div class="panel" id="imBox">${inApp ? '' : '<h2>只导入到这个浏览器</h2>'}<div id="imIn"><p class="note">正在读取…</p></div></div></section>`;
+  root.querySelector('#cpLink')?.addEventListener('click', async () => {
+    root.querySelector('#cpMsg').textContent = await copyText(location.href) ? '链接已复制。现在打开主屏幕上的八字命盘。' : '复制失败。请从地址栏复制这个链接。';
+  });
+  const box = root.querySelector('#imIn');
   try {
     const list = await decodeProfiles(code);
     previewInto(box, list, () => location.replace('#profiles'));

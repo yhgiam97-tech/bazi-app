@@ -10,6 +10,7 @@ import { summarize, STEM_IMAGE, WX_COLOR, WX_DIR } from '../src/core/summary.js'
 import { yearTable } from '../src/core/personal.js';
 import { explainRelation } from '../src/core/explain.js';
 import { encodeProfiles, decodeProfiles } from '../src/core/share.js';
+import { CITIES, searchCities, findCity, cityInfo } from '../src/ui/cities.js';
 
 const results = [];
 const test = (name, fn) => {
@@ -193,6 +194,21 @@ test('wealth profile always has a level and a note', () => {
   try { await decodeProfiles('hello'); } catch (e) { bad = e.message; }
   test('garbage is rejected with a message', () => ok(bad.includes('分享码'), bad));
 }
+
+// birthplace search: 中文, English, 拼音 (full or initials), traditional characters
+const first = q => searchCities(q, 3)[0]?.[0];
+test('香港 is found by 香港 / hong / HK / xianggang / xg', () => eq(['香港', 'hong', 'HK', 'xianggang', "xiang'gang", 'xg'].map(first), Array(6).fill('香港')));
+test('traditional 澳門 and 臺北 match', () => eq([first('澳門'), first('臺北')], ['澳门', '台北']));
+test('English and nicknames: kuala, penang, saigon, nyc', () => eq(['kuala', 'penang', 'saigon', 'nyc'].map(first), ['吉隆坡', '槟城', '胡志明市', '纽约']));
+test('a typed English name resolves to the city', () => eq(findCity('Hong Kong')?.[0], '香港'));
+test('香港 has longitude 114.17 and UTC+8', () => { const x = cityInfo(findCity('香港')); eq([x.lon, x.tz], [114.17, 8]); });
+test('every city row has a valid longitude, offset and a unique name', () => {
+  ok(CITIES.length >= 200, 'only ' + CITIES.length);
+  for (const c of CITIES) ok(typeof c[3] === 'number' && Math.abs(c[3]) <= 180 && typeof c[4] === 'number' && c[4] >= -12 && c[4] <= 14, c[0]);
+  eq(new Set(CITIES.map(c => c[0])).size, CITIES.length);
+});
+test('East Malaysia has no UTC+7.5 note; KL does', () => { ok(!cityInfo(findCity('古晋')).note); ok(cityInfo(findCity('吉隆坡')).note.includes('7.5')); });
+test('an unknown place gives no match', () => eq(findCity('元朗'), null));
 
 // optional private checks (git-ignored): tests/local/private.js
 let extra = [];

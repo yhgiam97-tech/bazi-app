@@ -2,7 +2,7 @@
 """UI smoke test: serves the repo locally and walks profiles → personal → pair → learn → settings
 at phone and desktop widths, light and dark. Uses the built-in fictional sample profiles.
 Set SHOTS=/some/dir to save screenshots."""
-import asyncio, re, os, sys, json, tempfile, threading, http.server, socketserver, functools
+import asyncio, re, os, sys, json, tempfile, threading, http.server, socketserver, functools, struct, zlib
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -11,6 +11,34 @@ SHOTS = os.environ.get('SHOTS')
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
+
+def qr_canvas(matrix, W, H, size):
+    """White W×H grey image with the QR matrix drawn centred, `size` px wide (rows of bytes)."""
+    n = len(matrix); k = size // (n + 8); x0 = (W - k * n) // 2; y0 = (H - k * n) // 2
+    rows = [bytearray(b'\xff' * W) for _ in range(H)]
+    for y in range(n):
+        for x in range(n):
+            if matrix[y][x]:
+                for yy in range(y0 + y * k, y0 + (y + 1) * k): rows[yy][x0 + x * k:x0 + (x + 1) * k] = b'\x00' * k
+    return rows
+
+def write_png(path, rows):
+    W, H = len(rows[0]), len(rows)
+    raw = b''.join(b'\x00' + bytes(r) for r in rows)
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 0, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+
+def write_y4m(path, rows, frames=20):
+    W, H = len(rows[0]), len(rows)
+    y = b''.join(bytes(r) for r in rows); uv = b'\x80' * ((W // 2) * (H // 2) * 2)
+    with open(path, 'wb') as f:
+        f.write(f'YUV4MPEG2 W{W} H{H} F10:1 Ip A1:1 C420jpeg\n'.encode())
+        for _ in range(frames): f.write(b'FRAME\n' + y + uv)
+
+QR_JS = """async () => { const s = await import('./src/core/share.js'); const q = (await import('./vendor/qrcode.mjs')).default;
+  const link = s.shareLink(await s.encodeProfiles(JSON.parse(localStorage.getItem('bazi.profiles.v1'))));
+  const r = q(0, 'M'); r.addData(link); r.make(); const n = r.getModuleCount();
+  return Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => r.isDark(y, x) ? 1 : 0)); }"""
 
 async def run_case(b, base, w, h, scheme, problems):
     ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme=scheme)
@@ -90,10 +118,23 @@ async def run_case(b, base, w, h, scheme, problems):
     await pg.check('#f-unk')
     if stepper: await pg.click('#fnext'); await pg.wait_for_timeout(100)
     if stepper and await pg.locator('#f-city').is_hidden(): problems.append(f'{tag} stepper: did not reach the last step')
+    # birthplace: search by English, pick 香港; a name not in the list is kept as typed
+    await pg.fill('#f-city', '元朗'); await pg.wait_for_selector('#f-city-list .combo-free')
+    await pg.click('#f-city-list .combo-free'); await pg.wait_for_timeout(200)
+    if '元朗' not in await pg.inner_text('#f-city-note'): problems.append(f'{tag} city: no hint for a place not in the list')
+    await pg.fill('#f-city', 'hong'); await pg.wait_for_selector('#f-city-list [role=option]')
+    await no_hscroll('city search'); await shot('city')
+    await pg.click('#f-city-list [role=option]:has-text("香港")'); await pg.wait_for_timeout(100)
+    got = [await pg.input_value('#f-city'), await pg.input_value('#f-lon'), await pg.input_value('#f-tz')]
+    if got != ['香港', '114.17', '8']: problems.append(f'{tag} city: picking 香港 gave {got}')
+    if not await pg.locator('#f-city-list').is_hidden(): problems.append(f'{tag} city: list still open after picking')
+    if '夏令时' not in await pg.inner_text('#f-city-note'): problems.append(f'{tag} city: no 香港 summer-time note')
     await pg.wait_for_timeout(200)
     prev = await pg.inner_text('#fprev')
     if '只排三柱' not in prev: problems.append(f'{tag} form preview: {prev!r}')
     await pg.click('#pform button[type=submit]'); await pg.wait_for_selector('.pcards')
+    saved = await pg.evaluate("JSON.parse(localStorage.getItem('bazi.profiles.v1')).find(p => p.name === '测试').place")
+    if saved.get('name') != '香港' or saved.get('lon') != 114.17: problems.append(f'{tag} city: saved place {saved}')
     # share to another device: sheet with QR + link; opening the link on a "new device" imports
     await pg.goto(base + '/index.html#profiles'); await pg.click('#shareAll'); await pg.wait_for_selector('dialog.sheet .qr')
     await no_hscroll('share sheet'); await shot('share')
@@ -102,15 +143,56 @@ async def run_case(b, base, w, h, scheme, problems):
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     await pg.evaluate("localStorage.removeItem('bazi.profiles.v1')")
     await pg.goto(link); await pg.reload(); await pg.wait_for_selector('#imSave')
+    if not await pg.locator('#appHint').is_visible(): problems.append(f'{tag} import: no hint about the home-screen app')
     await no_hscroll('import'); await shot('import')
     await pg.click('#imSave'); await pg.wait_for_selector('.prow')
     back = await pg.evaluate("JSON.parse(localStorage.getItem('bazi.profiles.v1')||'[]').length")
     if back != count: problems.append(f'{tag} import via link: {back} != {count}')
     if 'import=' in pg.url: problems.append(f'{tag} import: share code still in the address bar')
+    # scan from a picture (this browser has no camera, so the sheet falls back to picture/paste)
+    if w == 390:
+        matrix = await pg.evaluate(QR_JS)
+        png = os.path.join(tempfile.gettempdir(), 'bazi-qr-test.png'); write_png(png, qr_canvas(matrix, 600, 600, 560))
+        n0 = await pg.evaluate("JSON.parse(localStorage.getItem('bazi.profiles.v1')).length")
+        await pg.evaluate("localStorage.removeItem('bazi.profiles.v1')"); await pg.reload(); await pg.wait_for_selector('#scanBtn')
+        await pg.click('#scanBtn'); await pg.wait_for_function("document.querySelector('#scMsg')?.textContent && !document.querySelector('#scMsg').textContent.includes('正在打开')", timeout=8000)
+        if not await pg.locator('#scBox').is_hidden(): problems.append(f'{tag} scan: camera box shown without a camera')
+        await pg.set_input_files('#scImg', png); await pg.wait_for_selector('#scPrev #imSave', timeout=15000)
+        await shot('scan-picture'); await pg.click('#scPrev #imSave'); await pg.wait_for_selector('.prow')
+        n1 = await pg.evaluate("JSON.parse(localStorage.getItem('bazi.profiles.v1')||'[]').length")
+        if n1 != n0: problems.append(f'{tag} scan picture: imported {n1} of {n0}')
     # per-profile action sheet
     await pg.click('[data-more] >> nth=0'); await pg.wait_for_selector('#mShare'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     for e in errs: problems.append(f'{tag} page error: {e}')
     await ctx.close()
+
+async def scan_camera_case(p, base, problems):
+    """The in-app scanner reads a QR code from the camera (a fake camera playing a video of the code)."""
+    b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+    ctx = await b.new_context(viewport={'width': 390, 'height': 844}); pg = await ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    gate_hash = re.search(r"GATE_HASH = '([0-9a-f]{64})'", open(os.path.join(ROOT, 'src/ui/gate.js')).read()).group(1)
+    await pg.goto(base + '/index.html#profiles'); await pg.evaluate(f"localStorage.setItem('bazi.access.v1', '{gate_hash}')")
+    await pg.reload(); await pg.click('#sampleBtn'); await pg.wait_for_selector('.prow')
+    matrix = await pg.evaluate(QR_JS); await b.close()
+    y4m = os.path.join(tempfile.gettempdir(), 'bazi-qr-test.y4m'); write_y4m(y4m, qr_canvas(matrix, 640, 480, 470))
+    b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', f'--use-file-for-fake-video-capture={y4m}'])
+    ctx = await b.new_context(viewport={'width': 390, 'height': 844}); pg = await ctx.new_page()
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    await pg.goto(base + '/index.html#profiles'); await pg.evaluate(f"localStorage.setItem('bazi.access.v1', '{gate_hash}')")
+    await pg.reload(); await pg.wait_for_selector('#scanBtn'); await pg.click('#scanBtn')
+    try:
+        await pg.wait_for_selector('#scPrev #imSave', timeout=20000)
+        if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'scan-camera.png'))
+        await pg.click('#scPrev #imSave'); await pg.wait_for_selector('.prow')
+        n = await pg.evaluate("JSON.parse(localStorage.getItem('bazi.profiles.v1')||'[]').length")
+        if n != 2: problems.append(f'scan camera: imported {n} of 2')
+        live = await pg.evaluate("[...document.querySelectorAll('video')].some(v => v.srcObject)")
+        if live: problems.append('scan camera: camera still running after import')
+    except Exception as e:
+        problems.append(f'scan camera: no code read ({str(e)[:80]}) msg={await pg.evaluate("document.querySelector(\'#scMsg\')?.textContent")!r}')
+    for e in errs: problems.append(f'scan camera page error: {e}')
+    await b.close()
 
 async def main():
     handler = functools.partial(Quiet, directory=ROOT)
@@ -123,6 +205,7 @@ async def main():
         for w, h, scheme in [(390, 844, 'light'), (412, 915, 'dark'), (884, 1004, 'light'), (1440, 900, 'dark')]:  # iPhone, Fold cover / Android, Fold inner, desktop
             await run_case(b, base, w, h, scheme, problems)
         await b.close()
+        await scan_camera_case(p, base, problems)
     httpd.shutdown()
     print('\n'.join(problems) if problems else 'UI smoke: all checks passed')
     sys.exit(1 if problems else 0)
