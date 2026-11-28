@@ -1,0 +1,115 @@
+// In-browser unit tests. Run: python3 tests/run.py  (serves the repo locally and opens this page headless).
+import * as T from '../src/core/tables.js';
+import { buildChart, yearGanZhi, monthsOfYear, resolveTimes, lunarToSolar } from '../src/core/calendar.js';
+import { chartItems, periodItems, findRelations, branchRelation } from '../src/core/relations.js';
+import { chartShensha, _test as SS } from '../src/core/shensha.js';
+import { analyzePerson, ratePeriod } from '../src/core/personal.js';
+import { DEFAULT_SETTINGS as S } from '../src/core/config.js';
+
+const results = [];
+const test = (name, fn) => {
+  try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, err: String(e && e.message || e) }); }
+};
+const eq = (a, b, msg = '') => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg} expected ${JSON.stringify(b)} got ${JSON.stringify(a)}`); };
+const ok = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
+const has = (rels, type, msg) => ok(rels.some(r => r.type === type), `${msg}: missing ${type} in ${rels.map(r => r.name).join(',')}`);
+const P = (date, time, gender = 'M', place = { tz: 8 }) => ({ id: 't', name: 't', gender, calendar: 'solar', date, time, place });
+const S0 = { ...S, trueSolarTime: false };
+
+// ---- calendar anchors ----
+test('2000-01-01 is a 戊午 day', () => eq(buildChart(P('2000-01-01', '12:00'), S0).pillars.d.gz, '戊午'));
+test('1949-10-01 is a 甲子 day', () => eq(buildChart(P('1949-10-01', '12:00'), S0).pillars.d.gz, '甲子'));
+test('1995-03-08 (after 惊蛰) is in 己卯 month', () => eq(buildChart(P('1995-03-08', '12:00'), S0).pillars.m.gz, '己卯'));
+test('1995-03-04 (before 惊蛰) is in 戊寅 month', () => eq(buildChart(P('1995-03-04', '12:00'), S0).pillars.m.gz, '戊寅'));
+test('year changes at 立春, not 1 Jan', () => { eq(buildChart(P('2026-01-20', '12:00'), S0).pillars.y.gz, '乙巳'); eq(buildChart(P('2026-02-10', '12:00'), S0).pillars.y.gz, '丙午'); });
+test('流年 2026 丙午 · 2027 丁未 · 2028 戊申 · 2030 庚戌', () => eq([2026, 2027, 2028, 2030].map(yearGanZhi), ['丙午', '丁未', '戊申', '庚戌']));
+test('2027 has 12 节-months starting with 壬寅', () => { const m = monthsOfYear(2027); eq(m.length, 12); eq(m[0].gz, '壬寅'); eq(m[11].gz, '癸丑'); });
+test('五鼠遁: 甲 day, 子 hour is 甲子', () => eq(buildChart(P('1949-10-01', '00:30'), S0).pillars.h.gz, '甲子'));
+test('子时 rule: 23:30 counts as next day by default', () => {
+  const a = buildChart(P('2000-01-01', '23:30'), S0), b = buildChart(P('2000-01-01', '23:30'), { ...S0, ziHour: 2 });
+  eq(a.pillars.d.gz, '己未'); eq(b.pillars.d.gz, '戊午');
+});
+test('农历 1990-08-15 is 公历 1990-10-03 (中秋)', () => eq(lunarToSolar(1990, 8, 15, false), { y: 1990, m: 10, d: 3 }));
+test('农历 profile builds a chart', () => eq(buildChart({ ...P('1990-08-15', ''), calendar: 'lunar' }, S0).pillars.d.gz, buildChart(P('1990-10-03', ''), S0).pillars.d.gz));
+test('unknown hour gives three pillars', () => { const c = buildChart(P('2000-06-15', ''), S0); eq(c.pillars.h, null); ok(c.yun.approx); });
+test('真太阳时: Kuala Lumpur 101.69°E shifts clock about −73 min ± EoT', () => {
+  const t = resolveTimes({ y: 2000, m: 6, d: 15, h: 12, mi: 0 }, { tz: 8, lon: 101.69 }, true);
+  ok(t.shiftMin < -65 && t.shiftMin > -80, 'shift ' + t.shiftMin);
+});
+test('真太阳时 can move the hour pillar', () => {
+  const c = buildChart(P('2000-06-15', '11:10', 'M', { tz: 8, lon: 101.69 }), { ...S, trueSolarTime: true });
+  eq(c.pillars.h.zhi, '巳'); ok(c.times.solarChanged, 'should report change');
+});
+test('大运 direction: 阳年男顺 / 阴年男逆', () => {
+  const yangMale = buildChart(P('2000-06-15', '12:00', 'M'), S0); // 庚辰 year, 壬午 month
+  eq(yangMale.dayun[0].gz, '癸未');
+  const yinMale = buildChart(P('2001-06-15', '12:00', 'M'), S0); // 辛巳 year, 甲午 month
+  eq(yinMale.dayun[0].gz, '癸巳');
+  const yinFemale = buildChart(P('2001-06-15', '12:00', 'F'), S0);
+  eq(yinFemale.dayun[0].gz, '乙未');
+});
+
+// ---- tables against lunar-javascript on many random dates ----
+test('十神 / 藏干 / 纳音 / 长生 / 旬空 match lunar-javascript on 400 dates', () => {
+  let seed = 7;
+  const rnd = n => (seed = (seed * 16807) % 2147483647) % n;
+  for (let i = 0; i < 400; i++) {
+    const y = 1900 + rnd(200), m = 1 + rnd(12), d = 1 + rnd(28), h = rnd(24);
+    const e = globalThis.Solar.fromYmdHms(y, m, d, h, 30, 0).getLunar().getEightChar();
+    const dm = e.getDayGan();
+    const cols = [['Year', e.getYear()], ['Month', e.getMonth()], ['Day', e.getDay()], ['Time', e.getTime()]];
+    for (const [k, gz] of cols) {
+      if (k !== 'Day') eq(T.tenGod(dm, gz[0]), e[`get${k}ShiShenGan`](), `十神 ${dm}/${gz[0]}`);
+      eq(T.HIDDEN[gz[1]], e[`get${k}HideGan`](), `藏干 ${gz[1]}`);
+      eq(e[`get${k}ShiShenZhi`]()[0], T.tenGodZhi(dm, gz[1]), `支十神 ${dm}/${gz[1]}`);
+      eq(T.nayin(gz), e[`get${k}NaYin`](), `纳音 ${gz}`);
+      eq(T.changSheng(dm, gz[1]), e[`get${k}DiShi`](), `长生 ${dm}/${gz[1]}`);
+    }
+    eq(T.xunKong(e.getDay()).join(''), e.getDayXunKong(), `旬空 ${e.getDay()}`);
+  }
+});
+
+// ---- relation tables ----
+const zr = (a, b) => branchRelation(a, b, S);
+test('六合 pairs', () => [['子', '丑'], ['寅', '亥'], ['卯', '戌'], ['辰', '酉'], ['巳', '申'], ['午', '未']].forEach(([a, b]) => ok(zr(a, b).includes('六合'), a + b)));
+test('六冲 pairs', () => [['子', '午'], ['丑', '未'], ['寅', '申'], ['卯', '酉'], ['辰', '戌'], ['巳', '亥']].forEach(([a, b]) => ok(zr(a, b).includes('六冲'), a + b)));
+test('六害 pairs', () => [['子', '未'], ['丑', '午'], ['寅', '巳'], ['卯', '辰'], ['申', '亥'], ['酉', '戌']].forEach(([a, b]) => ok(zr(a, b).includes('六害'), a + b)));
+test('六破 pairs', () => [['子', '酉'], ['丑', '辰'], ['寅', '亥'], ['卯', '午'], ['巳', '申'], ['未', '戌']].forEach(([a, b]) => ok(zr(a, b).includes('六破'), a + b)));
+test('刑: 寅巳 巳申 寅申 丑戌 戌未 丑未 子卯, and 辰辰 自刑', () => { [['寅', '巳'], ['巳', '申'], ['寅', '申'], ['丑', '戌'], ['戌', '未'], ['丑', '未'], ['子', '卯'], ['辰', '辰']].forEach(([a, b]) => ok(zr(a, b).includes('相刑'), a + b)); ok(!zr('子', '子').includes('相刑'), '子子 is not 自刑'); });
+test('no relation between 寅 and 子', () => eq(zr('寅', '子'), []));
+const itemsOf = (...gzs) => gzs.flatMap((gz, i) => [{ key: 'g' + i, char: gz[0], part: 'gan', owner: 'A', col: 'ymdh'[i] }, { key: 'z' + i, char: gz[1], part: 'zhi', owner: 'A', col: 'ymdh'[i] }]);
+test('三合 and 三会 detected inside a chart', () => { const r = findRelations(itemsOf('乙亥', '己卯', '丁未'), 'internal', S); has(r, '三合', '亥卯未'); const q = findRelations(itemsOf('乙亥', '庚子', '丁丑'), 'internal', S); has(q, '三会', '亥子丑'); });
+test('三刑 寅巳申 inside a chart', () => has(findRelations(itemsOf('甲寅', '己巳', '壬申'), 'internal', S), '三刑', '寅巳申'));
+test('暗合 寅丑, 天干五合 丁壬, 争合 two 丁 one 壬, 天干冲 丁癸', () => {
+  const r = findRelations(itemsOf('丁丑', '壬寅', '癸未', '丁巳'), 'internal', S);
+  has(r, '暗合', '寅丑'); has(r, '五合', '丁壬'); has(r, '争合', '丁丁壬'); has(r, '天干冲', '丁癸');
+});
+test('period mode: 伏吟 and 反吟', () => {
+  const chart = itemsOf('壬寅', '丙申');
+  has(findRelations([...chart, ...periodItems('壬寅', '流年')], 'period', S), '伏吟', '壬寅');
+  has(findRelations([...chart, ...periodItems('壬寅', '流年')], 'period', S), '反吟', '壬寅 vs 丙申 (天克地冲)');
+});
+
+// ---- 神煞 ----
+test('天乙贵人 癸→卯巳, 辛→寅午, 庚 by school', () => { eq(SS.TIANYI.common['癸'], '卯巳'); eq(SS.TIANYI.common['辛'], '寅午'); eq(SS.TIANYI.common['庚'], '丑未'); eq(SS.TIANYI.gengxin['庚'], '寅午'); });
+test('红鸾 / 天喜: 子→卯/酉, 丑→寅/申, 未→申/寅', () => { eq([SS.hongluan('子'), SS.tianxi('子')], ['卯', '酉']); eq([SS.hongluan('丑'), SS.tianxi('丑')], ['寅', '申']); eq([SS.hongluan('未'), SS.tianxi('未')], ['申', '寅']); });
+test('孤辰寡宿 亥子丑→寅/戌', () => eq(SS.guchen('丑'), ['寅', '戌']));
+test('金舆 = 禄前二辰: 甲→辰, 癸→寅', () => { eq(SS.jinyu('甲'), '辰'); eq(SS.jinyu('癸'), '寅'); });
+test('天德 by month: 寅→丁, 酉→寅; 月德 寅午戌→丙', () => { eq(SS.TIANDE['寅'], '丁'); eq(SS.TIANDE['酉'], '寅'); eq(SS.YUEDE['寅午戌'], '丙'); });
+test('阴错阳差 list has 12 days', () => eq(SS.YINCUO.length, 12));
+
+// ---- heuristics smoke ----
+test('analysis runs and gives labels', () => {
+  const A = analyzePerson(buildChart(P('1990-05-05', '08:00'), S0), S0);
+  ok(['身强', '身弱', '中和'].includes(A.strength.label));
+  ok(A.yong.yong.length >= 2);
+  const r = ratePeriod(A, '丙午', S0, { kind: 'year' });
+  ok(['利', '平', '忌'].includes(r.fortune.label));
+});
+
+// optional private checks (git-ignored): tests/local/private.js
+let extra = [];
+try { const m = await import('./local/private.js'); extra = await m.run({ test, eq, ok, has, P, S, S0 }); } catch (e) { if (!String(e).includes('Failed to fetch') && !String(e).includes('Importing a module script failed')) results.push({ name: 'private tests', ok: false, err: String(e) }); }
+
+window.__results = results;
+document.getElementById('out').textContent = results.map(r => `${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.err}`).join('\n');

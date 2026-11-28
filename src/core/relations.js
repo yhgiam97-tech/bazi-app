@@ -1,0 +1,148 @@
+// Finds 合 冲 刑 害 破 三合 三会 暗合 伏吟 反吟 between characters.
+// mode 'internal' = inside one chart, 'cross' = between two charts, 'period' = a 大运/流年/流月 against a chart.
+import {
+  WX, ganWx, wxOf, ke, sheng, isZhi, isChong, pairHas, GAN_HE, GAN_CHONG, LIUHE, LIUHAI, LIUPO,
+  XING_GROUPS, XING_PAIR, ZIXING, SANHE, SANHUI, ANHE,
+} from './tables.js';
+
+const COLNAME = { y: '年', m: '月', d: '日', h: '时' };
+
+// chart → items; owner = 'A' | 'B' | 'P' (period) ; prefix for labels (e.g. 男 / 女)
+export function chartItems(chart, owner, prefix = '') {
+  const out = [];
+  for (const c of ['y', 'm', 'd', 'h']) {
+    const p = chart.pillars[c];
+    if (!p) continue;
+    out.push({ key: `${owner}-${c}-g`, char: p.gan, part: 'gan', owner, col: c, label: `${prefix}${COLNAME[c]}干` });
+    out.push({ key: `${owner}-${c}-z`, char: p.zhi, part: 'zhi', owner, col: c, label: `${prefix}${COLNAME[c]}支` });
+  }
+  return out;
+}
+export function periodItems(gz, label) {
+  return [
+    { key: 'P-p-g', char: gz[0], part: 'gan', owner: 'P', col: 'p', label: `${label}干` },
+    { key: 'P-p-z', char: gz[1], part: 'zhi', owner: 'P', col: 'p', label: `${label}支` },
+  ];
+}
+
+const okPair = (a, b, mode) =>
+  mode === 'internal' ? a.owner === b.owner : mode === 'cross' ? a.owner !== b.owner && a.owner !== 'P' && b.owner !== 'P' : (a.owner === 'P') !== (b.owner === 'P');
+
+const liuheWx = (a, b, s) => {
+  const h = pairHas(LIUHE, a, b);
+  if (!h) return null;
+  if (h[2] === 'wuwei') return s.wuweiHe === 'tu' ? '土' : s.wuweiHe === 'none' ? '' : '火';
+  return WX[h[2]];
+};
+
+export function findRelations(items, mode, s) {
+  const rel = [];
+  const push = r => rel.push(r);
+  const Z = items.filter(i => i.part === 'zhi'), G = items.filter(i => i.part === 'gan');
+  // ---- branch pairs ----
+  for (let i = 0; i < Z.length; i++) for (let j = i + 1; j < Z.length; j++) {
+    const a = Z[i], b = Z[j];
+    if (!okPair(a, b, mode)) continue;
+    const x = a.char, y = b.char, keys = [a.key, b.key], base = { kind: 'zhi', keys, items: [a, b] };
+    if (x === y) {
+      if (mode === 'period') push({ ...base, type: '伏吟', tone: 'mid', name: `${x}${y}伏吟`, rule: 'R-fuyin' });
+      if (ZIXING.includes(x)) push({ ...base, type: '自刑', tone: 'bad', name: `${x}${y}自刑`, rule: 'R-zhi-xing' });
+      continue;
+    }
+    const he = liuheWx(x, y, s);
+    if (he !== null) push({ ...base, type: '六合', tone: 'good', name: `${x}${y}合${he ? '（化' + he + '）' : ''}`, wx: he, rule: 'R-zhi-liuhe' });
+    if (isChong(x, y)) push({ ...base, type: '六冲', tone: 'bad', name: `${x}${y}冲`, rule: 'R-zhi-chong' });
+    if (pairHas(LIUHAI, x, y)) push({ ...base, type: '六害', tone: 'bad', name: `${x}${y}害`, rule: 'R-zhi-hai' });
+    for (const g of XING_GROUPS) if (g.set.includes(x) && g.set.includes(y)) push({ ...base, type: '相刑', tone: 'bad', name: `${x}${y}刑（${g.name}）`, rule: 'R-zhi-xing' });
+    const xp = pairHas(XING_PAIR, x, y);
+    if (xp) push({ ...base, type: '相刑', tone: 'bad', name: `${x}${y}刑（${xp[2]}）`, rule: 'R-zhi-xing' });
+    if (pairHas(LIUPO, x, y)) push({ ...base, type: '六破', tone: 'mid', name: `${x}${y}破`, minor: true, rule: 'R-zhi-po' });
+    if (pairHas(ANHE[s.anheList] || ANHE.common, x, y)) push({ ...base, type: '暗合', tone: 'good', name: `${x}${y}暗合`, minor: true, rule: 'R-zhi-anhe' });
+    for (const g of SANHE) if (g.set.includes(x) && g.set.includes(y)) {
+      const half = g.set[1] === x || g.set[1] === y;
+      const miss = g.set.find(c => c !== x && c !== y);
+      push({ ...base, type: half ? '半合' : '拱合', tone: 'good', minor: !half, name: `${x}${y}${half ? '半合' : '拱合'}${WX[g.wx]}局（缺${miss}）`, wx: WX[g.wx], rule: 'R-zhi-sanhe' });
+    }
+    for (const g of SANHUI) if (g.set.includes(x) && g.set.includes(y)) {
+      const miss = g.set.find(c => c !== x && c !== y);
+      push({ ...base, type: '半会', tone: 'good', minor: true, name: `${x}${y}半会${WX[g.wx]}（缺${miss}）`, wx: WX[g.wx], rule: 'R-zhi-sanhui' });
+    }
+  }
+  // ---- branch triples (三合 三会 三刑) ----
+  const triple = (set, type, tone, name, wx, rule) => {
+    const pick = set.map(c => Z.filter(z => z.char === c));
+    if (pick.some(p => !p.length)) return;
+    // choose one item per branch; prefer combinations that satisfy the mode
+    for (const a of pick[0]) for (const b of pick[1]) for (const c of pick[2]) {
+      const tri = [a, b, c];
+      const owners = new Set(tri.map(t => t.owner));
+      const ok = mode === 'internal' ? owners.size === 1 : mode === 'cross' ? owners.size === 2 && !owners.has('P') : owners.has('P') && owners.size === 2;
+      if (!ok) continue;
+      push({ kind: 'zhi', type, tone, name, wx, rule, keys: tri.map(t => t.key), items: tri, triple: true });
+      return;
+    }
+  };
+  for (const g of SANHE) triple(g.set, '三合', 'good', `${g.set.join('')}三合${WX[g.wx]}局`, WX[g.wx], 'R-zhi-sanhe');
+  for (const g of SANHUI) triple(g.set, '三会', 'good', `${g.set.join('')}三会${WX[g.wx]}方`, WX[g.wx], 'R-zhi-sanhui');
+  for (const g of XING_GROUPS) triple(g.set, '三刑', 'bad', `${g.set.join('')}三刑（${g.name}）`, null, 'R-zhi-xing');
+  // ---- stem pairs ----
+  for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) {
+    const a = G[i], b = G[j];
+    if (!okPair(a, b, mode)) continue;
+    const x = a.char, y = b.char, base = { kind: 'gan', keys: [a.key, b.key], items: [a, b] };
+    const he = GAN_HE.find(h => (h[0] === x && h[1] === y) || (h[0] === y && h[1] === x));
+    if (he) push({ ...base, type: '五合', tone: 'good', name: `${x}${y}合（化${WX[he[2]]}）`, wx: WX[he[2]], rule: 'R-gan-he' });
+    if (pairHas(GAN_CHONG, x, y)) push({ ...base, type: '天干冲', tone: 'bad', name: `${x}${y}冲`, rule: 'R-gan-chong' });
+    const dmInvolved = a.col === 'd' || b.col === 'd';
+    if (mode !== 'internal' && dmInvolved && !he && !pairHas(GAN_CHONG, x, y)) {
+      const ex = ganWx(x), ey = ganWx(y);
+      if (ke(ex, ey)) push({ ...base, type: '克', tone: 'mid', name: `${x}克${y}`, minor: true, rule: 'R-base-wuxing' });
+      else if (ke(ey, ex)) push({ ...base, type: '克', tone: 'mid', name: `${y}克${x}`, minor: true, rule: 'R-base-wuxing' });
+      else if (sheng(ex, ey)) push({ ...base, type: '生', tone: 'good', name: `${x}生${y}`, minor: true, rule: 'R-base-wuxing' });
+      else if (sheng(ey, ex)) push({ ...base, type: '生', tone: 'good', name: `${y}生${x}`, minor: true, rule: 'R-base-wuxing' });
+    }
+  }
+  // ---- 争合 / 妒合: one stem 合 by two or more identical stems ----
+  for (const h of GAN_HE) for (const [one, two] of [[h[0], h[1]], [h[1], h[0]]]) {
+    const ones = G.filter(g => g.char === one), twos = G.filter(g => g.char === two);
+    if (ones.length === 1 && twos.length >= 2) {
+      const all = [...ones, ...twos];
+      const owners = new Set(all.map(t => t.owner));
+      if (mode === 'internal' && owners.size !== 1) continue;
+      if (mode === 'cross' && owners.size < 2) continue;
+      if (mode === 'period' && !owners.has('P')) continue;
+      push({ kind: 'gan', type: '争合', tone: 'bad', name: `${twos.length}个${two}争合一个${one}`, keys: all.map(t => t.key), items: all, rule: 'R-gan-zhenghe' });
+    }
+  }
+  // ---- pillar level: 伏吟 / 反吟 (天克地冲) ----
+  if (mode !== 'internal') {
+    const cols = owner => ['y', 'm', 'd', 'h', 'p'].map(c => [items.find(t => t.owner === owner && t.col === c && t.part === 'gan'), items.find(t => t.owner === owner && t.col === c && t.part === 'zhi')]).filter(p => p[0] && p[1]);
+    const owners = [...new Set(items.map(t => t.owner))];
+    for (let i = 0; i < owners.length; i++) for (let j = i + 1; j < owners.length; j++) {
+      if (mode === 'period' && owners[i] !== 'P' && owners[j] !== 'P') continue;
+      for (const [ga, za] of cols(owners[i])) for (const [gb, zb] of cols(owners[j])) {
+        const gk = ke(ganWx(ga.char), ganWx(gb.char)) || ke(ganWx(gb.char), ganWx(ga.char)) || pairHas(GAN_CHONG, ga.char, gb.char);
+        if (ga.char === gb.char && za.char === zb.char) push({ kind: 'pillar', type: '伏吟', tone: 'mid', name: `${ga.char}${za.char}伏吟`, keys: [ga.key, za.key, gb.key, zb.key], items: [ga, za, gb, zb], rule: 'R-fuyin' });
+        else if (gk && isChong(za.char, zb.char)) push({ kind: 'pillar', type: '反吟', tone: 'bad', name: `${ga.char}${za.char}与${gb.char}${zb.char}天克地冲`, keys: [ga.key, za.key, gb.key, zb.key], items: [ga, za, gb, zb], rule: 'R-fuyin' });
+      }
+    }
+  }
+  return rel;
+}
+
+export const TYPE_ORDER = ['三会', '三合', '六合', '五合', '半合', '暗合', '拱合', '半会', '生', '伏吟', '六冲', '反吟', '六害', '三刑', '相刑', '自刑', '天干冲', '争合', '六破', '克'];
+export const sortRelations = rs => rs.slice().sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
+
+// convenience: does a period branch 合/冲/害/刑/破 a given chart branch?
+export function branchRelation(x, y, s) {
+  const out = [];
+  if (x === y) out.push('伏吟');
+  if (liuheWx(x, y, s) !== null) out.push('六合');
+  if (isZhi(x) && isChong(x, y)) out.push('六冲');
+  if (pairHas(LIUHAI, x, y)) out.push('六害');
+  if (XING_GROUPS.some(g => g.set.includes(x) && g.set.includes(y) && x !== y) || pairHas(XING_PAIR, x, y) || (x === y && ZIXING.includes(x))) out.push('相刑');
+  if (pairHas(LIUPO, x, y)) out.push('六破');
+  if (SANHE.some(g => g.set.includes(x) && g.set.includes(y) && x !== y)) out.push('三合');
+  return out;
+}
+export { wxOf };

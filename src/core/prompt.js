@@ -1,0 +1,48 @@
+// Builds a plain-text summary to paste into Claude for a deeper reading. Names are optional.
+import { WX } from './tables.js';
+
+const pillarsLine = c => ['y', 'm', 'd', 'h'].map(k => c.pillars[k] ? c.pillars[k].gz : '??').join(' ');
+
+function personBlock(P, title) {
+  const c = P.chart, st = P.strength, y = P.yong;
+  const ss = Object.entries(P.shensha).flatMap(([col, list]) => list.map(x => `${x.name}（${{ y: '年', m: '月', d: '日', h: '时' }[col]}）`));
+  return [
+    `## ${title}`,
+    `性别：${c.gender === 'F' ? '女' : '男'}；出生：${c.profile.date} ${c.profile.time || '时辰未知'}${c.times.shiftMin ? `（真太阳时修正 ${c.times.shiftMin} 分钟）` : ''}`,
+    `四柱（年 月 日 时）：${pillarsLine(c)}`,
+    `日主：${c.dm}${WX[['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'].indexOf(c.dm) >> 1]}；强弱（启发式）：${st.label}，帮身占比 ${st.share}`,
+    `用神（启发式）：${y.yong.map(v => `${v.name}（${v.grp}）`).join('、')}；忌：${y.ji.map(v => v.name).join('、')}${y.tiaohou ? '；' + y.tiaohou : ''}`,
+    `配偶星：${P.spouse.wxName}（${P.spouse.starNames}）；夫妻宫：${P.spouse.palace.zhi}（${P.spouse.palace.god}）`,
+    `原局关系：${P.internal.filter(r => !r.minor).map(r => r.name).join('、') || '无'}`,
+    `神煞：${ss.join('、') || '无'}`,
+    `大运：${c.dayun.slice(0, 8).map(d => `${d.gz}(${d.startYear}–${d.endYear})`).join(' ')}`,
+  ].join('\n');
+}
+
+export function personalPrompt(P, years) {
+  return [
+    '请根据下面的八字数据（由排盘工具计算），帮我做更深入的分析。强弱、用神和评分是工具的启发式结果，请独立判断，有不同意见请指出。',
+    personBlock(P, '命主'),
+    '## 流年（工具评分：运势 / 感情）',
+    ...years.map(y => `${y.year} ${y.gz}：运势${y.fortune.label}(${y.fortune.score}) 感情${y.romance.label}(${y.romance.score})；${y.reasons.map(r => r.text).join('；')}`),
+    '',
+    '请重点说明：性格与格局、事业财运走势、感情与婚姻的时间点，以及你不同意工具的地方。',
+  ].join('\n');
+}
+
+export function pairPrompt(A, B, pair, years) {
+  return [
+    '请根据下面两个人的八字数据（由排盘工具计算），做一份合婚分析。评分是工具的启发式结果，请独立判断。',
+    personBlock(A, `${A.label}`),
+    personBlock(B, `${B.label}`),
+    '## 两盘之间的关系',
+    pair.cross.map(r => r.name).join('、'),
+    '## 工具的合婚评分',
+    ...pair.parts.map(p => `${p.name}：${p.score}/10（${p.detail}）`),
+    `总分：${pair.total}/10`,
+    '## 联合流年',
+    ...years.map(y => `${y.year} ${y.gz}：${A.label}感情${y.a.romance.label}，${B.label}感情${y.b.romance.label}，联合 ${y.joint}`),
+    '',
+    '请说明：两人是否合适、相处的主要风险、推进关系和结婚的合适时间，以及你不同意工具的地方。',
+  ].join('\n');
+}
