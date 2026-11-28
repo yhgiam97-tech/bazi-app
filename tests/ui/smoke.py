@@ -101,6 +101,13 @@ async def run_case(b, base, w, h, scheme, problems):
     await pg.select_option('#stage', 'official'); await pg.wait_for_timeout(400)
     y1 = (await pg.locator('#stage').bounding_box())['y']
     if abs(y1 - y0) > 40: problems.append(f'{tag} pair: stage change moved the select {y0}->{y1}')
+    # after a tap, the redrawn menu must not take focus (on iPhone that reopens it: "tap twice" bug); keyboard users keep focus
+    await pg.evaluate("document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+    await pg.select_option('#stage', 'engage'); await pg.wait_for_timeout(300)
+    if await pg.evaluate("document.activeElement?.id") == 'stage': problems.append(f'{tag} pair: menu refocused after a tap')
+    await pg.locator('#stage').focus(); await pg.keyboard.press('Shift')
+    await pg.select_option('#stage', 'warm'); await pg.wait_for_timeout(300)
+    if await pg.evaluate("document.activeElement?.id") != 'stage': problems.append(f'{tag} pair: keyboard focus lost after a change')
     await no_hscroll('pair'); await shot('pair')
     await pg.goto(base + '/index.html#learn'); await pg.wait_for_selector('#tgsS'); await no_hscroll('learn'); await shot('learn')
     await pg.goto(base + '/index.html#settings'); await pg.wait_for_selector('#sform'); await no_hscroll('settings'); await shot('settings')

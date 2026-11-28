@@ -30,7 +30,12 @@ function route({ keep = false } = {}) {
   if (keep) {
     window.scrollTo({ top: y, behavior: 'instant' });
     const again = actId && document.getElementById(actId);
-    if (again) { window.scrollBy({ top: again.getBoundingClientRect().top - actTop, behavior: 'instant' }); again.focus({ preventScroll: true }); }
+    if (again) {
+      window.scrollBy({ top: again.getBoundingClientRect().top - actTop, behavior: 'instant' });
+      // give focus back only to keyboard users: on iPhone, focusing a <select> during its change event reopens its menu,
+      // so choosing a person took two taps
+      if (lastInput === 'key') again.focus({ preventScroll: true });
+    }
   } else {
     window.scrollTo({ top: 0, behavior: 'instant' });
     main.focus({ preventScroll: true });
@@ -39,6 +44,11 @@ function route({ keep = false } = {}) {
 
 // remember the last control the person touched, so a rerender can keep it in place
 for (const ev of ['change', 'click']) document.addEventListener(ev, e => { if (e.target?.id) ctx.anchor = e.target; }, true);
+// was the last input a tap/click or the keyboard?
+let lastInput = 'pointer';
+document.addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
+document.addEventListener('touchstart', () => { lastInput = 'pointer'; }, { capture: true, passive: true });
+document.addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey) lastInput = 'key'; }, true);
 
 // keep the sticky section bar right under the app bar, whatever height the app bar wraps to
 const bar = $('.topbar');
