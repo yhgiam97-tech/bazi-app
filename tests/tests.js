@@ -47,6 +47,39 @@ test('真太阳时: Kuala Lumpur 101.69°E shifts clock about −73 min ± EoT',
   const t = resolveTimes({ y: 2000, m: 6, d: 15, h: 12, mi: 0 }, { tz: 8, lon: 101.69 }, true);
   ok(t.shiftMin < -65 && t.shiftMin > -80, 'shift ' + t.shiftMin);
 });
+// ---- 合化 (R-gan-he): side by side, holds the month, not controlled, not one-to-many ----
+const fakeP = (gans, zhis) => ({ pillars: Object.fromEntries(['y', 'm', 'd', 'h'].map((c, i) => [c, { gan: gans[i], zhi: zhis[i], gz: gans[i] + zhis[i] }])) });
+const ganRels = (gans, zhis) => findRelations(chartItems(fakeP(gans, zhis), 'A'), 'internal', S).filter(r => r.kind === 'gan');
+const nm = rs => rs.map(r => r.name);
+test('合化: side by side, month holds wood, nothing controls it → 丁壬合化木', () => {
+  const rs = ganRels(['丁', '壬', '甲', '丙'], ['丑', '寅', '子', '午']);
+  ok(nm(rs).includes('丁壬合化木'), nm(rs).join(' '));
+  eq(rs.find(r => r.type === '五合').wx, '木');
+});
+test('合化: month not wood → 合而不化', () => {
+  const r = ganRels(['丁', '壬', '甲', '丙'], ['丑', '午', '子', '午']).find(r => r.type === '五合');
+  eq([r.name, r.hua.why.map(w => w.k)], ['丁壬合（不化）', ['month']]);
+});
+test('合化: a 金 stem controls wood → 合而不化', () => {
+  const r = ganRels(['丁', '壬', '庚', '丙'], ['丑', '寅', '子', '午']).find(r => r.type === '五合');
+  eq(r.hua.why.map(w => w.k), ['ctl']);
+});
+test('合化: one 壬 with two 丁 (争合) never transforms; the far one is only 遥合', () => {
+  const rs = ganRels(['丁', '壬', '癸', '丁'], ['丑', '寅', '未', '巳']);
+  const he = rs.find(r => r.type === '五合');
+  eq([he.name, he.hua.why.map(w => w.k)], ['丁壬合（不化）', ['many']]);
+  ok(rs.some(r => r.type === '遥合' && r.name === '壬丁遥合'), nm(rs).join(' '));
+  ok(rs.some(r => r.type === '争合'), 'still reports 争合');
+});
+test('合化: stems not side by side are only 遥合, never 五合', () => {
+  const rs = ganRels(['丁', '甲', '壬', '丙'], ['丑', '寅', '子', '午']);
+  eq(rs.filter(r => r.type === '五合').length, 0); ok(rs.some(r => r.type === '遥合'));
+});
+test('合化: across two charts the stems bind but no transformation is claimed', () => {
+  const items = [...chartItems(fakeP(['丁', '甲', '丙', '丙'], ['丑', '寅', '子', '午']), 'A'), ...chartItems(fakeP(['戊', '壬', '戊', '戊'], ['辰', '寅', '辰', '辰']), 'B')];
+  const rs = findRelations(items, 'cross', S).filter(r => r.type === '五合');
+  ok(rs.length && rs.every(r => !/化/.test(r.name) && r.wx === null), nm(rs).join(' '));
+});
 test('summer time comes off the clock even with 真太阳时 off', () => {
   const on = { tz: 8, lon: 116.4, dst: true };
   const t = resolveTimes({ y: 1988, m: 7, d: 1, h: 11, mi: 30 }, on, false);

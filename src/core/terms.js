@@ -23,7 +23,7 @@ const EN = {
   // relations
   六合: 'Six Harmony', 六冲: 'Clash', 六害: 'Harm', 六破: 'Destruction', 相刑: 'Punishment', 三刑: 'Three Punishment', 自刑: 'Self-punishment',
   三合: 'Three Harmony', 半合: 'Half Harmony', 拱合: 'Arched Harmony', 三会: 'Directional Combo', 半会: 'Half Directional', 暗合: 'Hidden Harmony',
-  伏吟: 'Fu Yin (repeat)', 反吟: 'Fan Yin (reversal)', 五合: 'Stem Combination', 天干冲: 'Stem Clash', 争合: 'Contested Combination', 克: 'Control', 生: 'Support',
+  伏吟: 'Fu Yin (repeat)', 反吟: 'Fan Yin (reversal)', 五合: 'Stem Combination', 遥合: 'Distant Combination', 天干冲: 'Stem Clash', 争合: 'Contested Combination', 克: 'Control', 生: 'Support',
   合: 'Harmony', 冲: 'Clash', 刑: 'Punishment', 害: 'Harm', 破: 'Destruction',
   // 神煞
   天乙贵人: 'Nobleman', 天德贵人: 'Heavenly Virtue', 天德合: 'Heavenly Virtue Combo', 月德贵人: 'Monthly Virtue', 月德合: 'Monthly Virtue Combo',

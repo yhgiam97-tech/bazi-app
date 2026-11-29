@@ -589,7 +589,7 @@ export function renderLearn(root) {
   const drawG = () => {
     const a = $('#g1', root).value, b = $('#g2', root).value, out = [];
     const he = GAN_HE.find(h => (h[0] === a && h[1] === b) || (h[0] === b && h[1] === a));
-    if (he) out.push(['good', L('五合', 'Combination 五合'), L(`${a}${b}合，化${WX[he[2]]}（合化要看月令和局势，多数情况只合不化）`, `${a}${b} combine, transforming to ${wxName(he[2])} (whether it transforms depends on the month and the chart; usually they combine without transforming)`), 'R-gan-he']);
+    if (he) out.push(['good', L('五合', 'Combination 五合'), L(`${a}${b}合，可化${WX[he[2]]}。在命盘里要同时满足三条才化：两干相邻、${WX[he[2]]}得月令、没有别的天干克${WX[he[2]]}；争合、妒合一律不化。不相邻只算遥合，力量弱。`, `${a} and ${b} combine and can transform to ${wxName(he[2])}. In a chart it takes all three: the two stems side by side, ${wxName(he[2])} holding the month, and no other stem controlling ${wxName(he[2])}. Contested combinations never transform. Stems that are not side by side are only a weak distant combination (遥合).`), 'R-gan-he']);
     if (pairHas(GAN_CHONG, a, b)) out.push(['bad', L('相冲', 'Clash 相冲'), L(`${a}${b}冲`, `${a} and ${b} clash`), 'R-gan-chong']);
     const ea = ganWx(a), eb = ganWx(b);
     if (a !== b) {
@@ -616,7 +616,8 @@ const TERMS = [
   ['冲 · 害 · 刑 · 破', '冲是正面对撞、带来变动；害是暗里别扭；刑是摩擦；破力量最小。', 'Clash 冲 · Harm 害 · Punishment 刑 · Destruction 破', 'A clash is a head-on collision that brings change; harm is hidden awkwardness; punishment is friction; destruction is the weakest.'],
   ['暗合', '两个地支的藏干相合，例如寅中甲与丑中己。表面看不出来的牵连。', 'Hidden Harmony 暗合', 'The hidden stems of two branches combine, e.g. 甲 inside 寅 with 己 inside 丑. A bond you cannot see on the surface.'],
   ['伏吟 · 反吟', '伏吟：运岁与原局干支相同，事情被重复引动。反吟：天干相克、地支相冲（天克地冲）。', 'Fu Yin 伏吟 · Fan Yin 反吟', 'Fu Yin: a luck pillar or year repeats a pillar of the chart, so matters are stirred again. Fan Yin: the stems control each other and the branches clash (天克地冲).'],
-  ['争合 · 妒合', '两个相同的天干去合同一个天干，合而不专。男命比劫合财，常见"朋友区"或竞争者。', 'Contested combination 争合 · 妒合', 'Two identical stems try to combine with the same stem, so the bond is divided. When Companions combine a man\'s Wealth star, think "friend zone" or a rival.'],
+  ['五合 · 遥合', '天干相合。相邻的才算合；隔着别的字只算遥合，力量弱。要化，还得化神得月令、不被克，而且不是争合。', 'Combination 五合 · distant 遥合', 'Two stems combine. Only stems side by side truly combine; with another stem between them it is a weak distant combination. To transform, the new element must also hold the month, not be controlled, and the combination must not be contested.'],
+  ['争合 · 妒合', '两个相同的天干去合同一个天干，合而不专，一律不化。男命比劫合财，常见"朋友区"或竞争者。', 'Contested combination 争合 · 妒合', 'Two identical stems try to combine with the same stem, so the bond is divided and never transforms. When Companions combine a man\'s Wealth star, think "friend zone" or a rival.'],
   ['太岁', '流年地支与自己年支的关系：值太岁（相同）、冲、刑、害、破。', 'Tai Sui 太岁', "How the year's branch relates to your own year branch: the same (值太岁), clash, punishment, harm or destruction."],
   ['真太阳时', '按出生地经度和均时差修正钟表时间。时柱、日柱用真太阳时；年柱、月柱看节气交接的时刻。', 'True solar time 真太阳时', 'Clock time corrected for the birthplace longitude and the equation of time. The hour and day pillars use it; the year and month pillars follow the exact moment of the solar terms.'],
   ['大运 · 流年 · 流月', '大运十年一换；流年一年一换（以立春为界）；流月按节气换（立春、惊蛰……），不是农历初一。', 'Luck pillar 大运 · Year 流年 · Month 流月', 'Luck pillars change every ten years; years change at 立春 (start of spring); months change at the solar terms (立春, 惊蛰…), not at the lunar new moon.'],

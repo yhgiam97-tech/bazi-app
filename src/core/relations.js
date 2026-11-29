@@ -42,6 +42,22 @@ const liuheWx = (a, b, s) => {
   return WX[h[2]];
 };
 
+// pillar order, for side-by-side checks inside one chart
+const POS = { y: 0, m: 1, d: 2, h: 3 };
+// 合化 inside one chart (R-gan-he): the pair is side by side (checked by the caller), the transformed element
+// holds the month (月令本气), no other stem controls it, and it is not one-to-many (争合 · 妒合)
+function huaCheck(a, b, hwx, G, Z) {
+  const mine = G.filter(g => g.owner === a.owner);
+  const month = Z.find(z => z.owner === a.owner && z.col === 'm');
+  const many = [a, b].some(t => mine.filter(g => g.char === t.char).length > 1);
+  const ctl = mine.filter(g => g !== a && g !== b && ke(ganWx(g.char), hwx));
+  const why = [];
+  if (many) why.push({ k: 'many', zh: '一对多（争合、妒合）不化', en: 'one-to-many (contested) combinations do not transform' });
+  if (!month || wxOf(month.char) !== hwx) why.push({ k: 'month', zh: `化神${WX[hwx]}不得月令${month ? `（月支${month.char}）` : ''}`, en: `${wxName(hwx)} does not hold the month${month ? ` (month branch ${month.char})` : ''}` });
+  if (ctl.length) why.push({ k: 'ctl', zh: `${ctl.map(g => g.char).join('')}克化神${WX[hwx]}`, en: `${ctl.map(g => g.char).join('')} controls ${wxName(hwx)}` });
+  return { ok: !why.length, why, month: month?.char || null };
+}
+
 export function findRelations(items, mode, s) {
   const rel = [];
   const push = r => rel.push(r);
@@ -98,7 +114,17 @@ export function findRelations(items, mode, s) {
     if (!okPair(a, b, mode)) continue;
     const x = a.char, y = b.char, base = { kind: 'gan', keys: [a.key, b.key], items: [a, b] };
     const he = GAN_HE.find(h => (h[0] === x && h[1] === y) || (h[0] === y && h[1] === x));
-    if (he) push({ ...base, type: '五合', tone: 'good', name: L(`${x}${y}合（化${WX[he[2]]}）`, `${x}${y} Combination 合 (→ ${wxName(he[2])})`), wx: WX[he[2]], rule: 'R-gan-he' });
+    if (he && mode === 'internal' && Math.abs(POS[a.col] - POS[b.col]) > 1) {
+      // not side by side: only a weak 遥合, never transforms
+      push({ ...base, type: '遥合', tone: 'mid', name: L(`${x}${y}遥合`, `${x}${y} Distant Combination 遥合`), wx: null, rule: 'R-gan-he' });
+    } else if (he && mode === 'internal') {
+      const hua = huaCheck(a, b, he[2], G, Z);
+      push({ ...base, type: '五合', tone: 'good', hua, wx: hua.ok ? WX[he[2]] : null, rule: 'R-gan-he',
+        name: hua.ok ? L(`${x}${y}合化${WX[he[2]]}`, `${x}${y} Combination 合, transforms to ${wxName(he[2])}`) : L(`${x}${y}合（不化）`, `${x}${y} Combination 合 (no transformation)`) });
+    } else if (he) {
+      // across two charts or with a luck pillar / year: the stems bind, no transformation is claimed
+      push({ ...base, type: '五合', tone: 'good', name: L(`${x}${y}合`, `${x}${y} Combination 合`), wx: null, rule: 'R-gan-he' });
+    }
     if (pairHas(GAN_CHONG, x, y)) push({ ...base, type: '天干冲', tone: 'bad', name: L(`${x}${y}冲`, `${x}${y} Stem Clash 冲`), rule: 'R-gan-chong' });
     const dmInvolved = a.col === 'd' || b.col === 'd';
     if (mode !== 'internal' && dmInvolved && !he && !pairHas(GAN_CHONG, x, y)) {
@@ -137,7 +163,7 @@ export function findRelations(items, mode, s) {
   return rel;
 }
 
-export const TYPE_ORDER = ['三会', '三合', '六合', '五合', '半合', '暗合', '拱合', '半会', '生', '伏吟', '六冲', '反吟', '六害', '三刑', '相刑', '自刑', '天干冲', '争合', '六破', '克'];
+export const TYPE_ORDER = ['三会', '三合', '六合', '五合', '半合', '暗合', '拱合', '遥合', '半会', '生', '伏吟', '六冲', '反吟', '六害', '三刑', '相刑', '自刑', '天干冲', '争合', '六破', '克'];
 export const sortRelations = rs => rs.slice().sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
 
 // convenience: does a period branch 合/冲/害/刑/破 a given chart branch?

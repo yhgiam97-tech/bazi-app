@@ -18,7 +18,10 @@ const TYPE = {
   三会: r => L(`三字凑成一方${r.wx || ''}气，是力量最强的合，代表同心、抱团`, `three branches form one direction of ${wxW(r)} qi: the strongest harmony, standing for unity and closing ranks`),
   三合: r => L(`三字结成${r.wx || ''}局，像三方结盟，代表合力`, `three branches form a ${wxW(r)} frame, like a three-way alliance: combined strength`),
   六合: () => L('一对一相合，代表吸引和默契', 'a one-to-one harmony: attraction and understanding'),
-  五合: () => L('天干相合，代表互相欣赏、谈得来', 'the stems combine: mutual admiration, easy to talk to'),
+  五合: r => L('天干相合，代表互相欣赏、谈得来', 'the stems combine: mutual admiration, easy to talk to')
+    + (r.hua ? (r.hua.ok ? L(`。相邻、化神得月令、不被克，所以合而化${r.wx}`, `. Side by side, the new element holds the month and nothing controls it, so they transform to ${wxW(r)}`)
+      : L(`。合而不化：${r.hua.why.map(w => w.zh).join('；')}`, `. They combine without transforming: ${r.hua.why.map(w => w.en).join('; ')}`)) : ''),
+  遥合: () => L('两个天干不相邻，隔着别的字遥相呼应：只算弱合，不化', 'the two stems are not side by side and call to each other across another stem: only a weak combination, and no transformation'),
   半合: r => L(`三合${r.wx}局还差一个${miss(r)}，有吸引但不完整；遇到${miss(r)}的流年或大运时才补齐`, `a ${wxW(r)} three-harmony that is missing ${miss(r)}: attraction, but incomplete. It completes in a year or luck pillar with ${miss(r)}`),
   暗合: () => L('藏干相合，代表不显于外的默契', 'the hidden stems combine: an unspoken understanding'),
   拱合: r => L(`隔着${miss(r)}遥相呼应，有相合的意思，但力量弱`, `calling to each other across ${miss(r)}: a hint of harmony, but weak`),
