@@ -47,6 +47,20 @@ test('真太阳时: Kuala Lumpur 101.69°E shifts clock about −73 min ± EoT',
   const t = resolveTimes({ y: 2000, m: 6, d: 15, h: 12, mi: 0 }, { tz: 8, lon: 101.69 }, true);
   ok(t.shiftMin < -65 && t.shiftMin > -80, 'shift ' + t.shiftMin);
 });
+test('summer time comes off the clock even with 真太阳时 off', () => {
+  const on = { tz: 8, lon: 116.4, dst: true };
+  const t = resolveTimes({ y: 1988, m: 7, d: 1, h: 11, mi: 30 }, on, false);
+  eq([t.solar.h, t.solar.mi, t.applied, t.shiftMin], [10, 30, false, -60]);
+  eq(buildChart(P('1988-07-01', '11:30', 'M', on), { ...S, trueSolarTime: false }).pillars.h.zhi, '巳');
+});
+test('hourCheck gives both methods and the distance to the 时辰 edge', () => {
+  const c = buildChart(P('2000-06-15', '09:20', 'M', { tz: 8, lon: 101.69 }), { ...S, trueSolarTime: true });
+  const hc = c.times.hourCheck;
+  eq(hc.clock.gz[1], '巳'); eq(hc.solar.gz[1], '辰'); ok(hc.useSolar);
+  ok(hc.edgeMin <= 60 && hc.edgeMin >= 0, 'edge ' + hc.edgeMin);
+  const off = buildChart(P('2000-06-15', '09:20', 'M', { tz: 8, lon: 101.69 }), { ...S, trueSolarTime: false }).times.hourCheck;
+  eq([off.useSolar, off.edgeMin, off.solar.gz[1]], [false, 20, '辰']);
+});
 test('真太阳时 can move the hour pillar', () => {
   const c = buildChart(P('2000-06-15', '11:10', 'M', { tz: 8, lon: 101.69 }), { ...S, trueSolarTime: true });
   eq(c.pillars.h.zhi, '巳'); ok(c.times.solarChanged, 'should report change');

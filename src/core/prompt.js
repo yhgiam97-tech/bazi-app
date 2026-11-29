@@ -14,7 +14,7 @@ function personBlock(P, title) {
   const ss = Object.entries(P.shensha).flatMap(([col, list]) => list.map(x => L(`${x.name}（${COL[col][0]}）`, `${tn(x.name)} (${COL[col][1]})`)));
   if (!isEn()) return [
     `## ${title}`,
-    `性别：${c.gender === 'F' ? '女' : '男'}；出生：${c.profile.date} ${c.profile.time || '时辰未知'}${c.times.shiftMin ? `（真太阳时修正 ${c.times.shiftMin} 分钟）` : ''}`,
+    `性别：${c.gender === 'F' ? '女' : '男'}；出生：${c.profile.date} ${c.profile.time || '时辰未知'}${c.times.applied ? `（真太阳时修正 ${c.times.shiftMin} 分钟）` : c.times.shiftMin ? '（已去掉夏令时 1 小时）' : ''}`,
     `四柱（年 月 日 时）：${pillarsLine(c)}`,
     `日主：${c.dm}${WX[dmWx(c)]}；强弱（启发式）：${st.label}，帮身占比 ${st.share}`,
     `用神（启发式）：${y.yong.map(v => `${v.name}（${v.grp}）`).join('、')}；忌：${y.ji.map(v => v.name).join('、')}${y.tiaohou ? '；' + y.tiaohou : ''}`,
@@ -27,7 +27,7 @@ function personBlock(P, title) {
   ].join('\n');
   return [
     `## ${title}`,
-    `Gender: ${c.gender === 'F' ? 'female' : 'male'}; born: ${c.profile.date} ${c.profile.time || '(hour unknown)'}${c.times.shiftMin ? ` (true solar time correction ${c.times.shiftMin} min)` : ''}`,
+    `Gender: ${c.gender === 'F' ? 'female' : 'male'}; born: ${c.profile.date} ${c.profile.time || '(hour unknown)'}${c.times.applied ? ` (true solar time correction ${c.times.shiftMin} min)` : c.times.shiftMin ? ' (summer time removed: 1 h)' : ''}`,
     `Four pillars (year month day hour): ${pillarsLine(c)}`,
     `Day Master: ${c.dm} ${wxName(dmWx(c))}; strength (heuristic): ${tn(st.label)}, support share ${st.share}`,
     `Useful elements 用神 (heuristic): ${y.yong.map(v => `${v.name} (${tn(v.grp)})`).join(', ')}; unfavourable: ${y.ji.map(v => v.name).join(', ')}${y.tiaohou ? '; ' + y.tiaohou : ''}`,

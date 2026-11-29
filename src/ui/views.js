@@ -176,13 +176,15 @@ function renderForm(wrap, p, ctx) {
       const c = buildChart(p2, S());
       const t = c.times;
       const hm = `${String(t.solar.h).padStart(2, '0')}:${String(t.solar.mi).padStart(2, '0')}`;
-      const solarLine = c.hourKnown && t.shiftMin ? L(`真太阳时：${hm}（比钟表时间${t.shiftMin > 0 ? '晚' : '早'} ${Math.abs(t.shiftMin)} 分钟）`, `True solar time: ${hm} (${Math.abs(t.shiftMin)} min ${t.shiftMin > 0 ? 'later' : 'earlier'} than the clock)`)
-        : (c.hourKnown ? L('未填经度，按钟表时间排盘', 'No longitude: using clock time') : L('时辰未知，只排三柱', 'Time unknown: three pillars only'));
+      const hasLon = p2.place.lon !== '' && p2.place.lon != null;
+      const solarLine = !c.hourKnown ? L('时辰未知，只排三柱', 'Time unknown: three pillars only')
+        : t.applied ? L(`真太阳时：${hm}（比钟表时间${t.shiftMin > 0 ? '晚' : '早'} ${Math.abs(t.shiftMin)} 分钟${p2.place.dst ? '，含夏令时 1 小时' : ''}）`, `True solar time: ${hm} (${Math.abs(t.shiftMin)} min ${t.shiftMin > 0 ? 'later' : 'earlier'} than the clock${p2.place.dst ? ', including 1 h of summer time' : ''})`)
+        : L(`${hasLon ? '设置里关了真太阳时' : '未填经度'}，按钟表时间排盘${p2.place.dst ? `（去掉夏令时，${hm}）` : ''}`, `${hasLon ? 'True solar time is off in Settings' : 'No longitude'}: using clock time${p2.place.dst ? ` (summer time removed, ${hm})` : ''}`);
       prev.innerHTML = `<div class="mini big">${pillarsMini({ chart: c })}</div><p class="muted">${solarLine}${c.times.solarChanged ? L(`<br><b>注意：</b>修正后时柱/日柱由 ${esc(c.times.solarChanged.from)} 变为 ${esc(c.times.solarChanged.to)}`, `<br><b>Note:</b> after the correction the hour/day pillar changes from ${esc(c.times.solarChanged.from)} to ${esc(c.times.solarChanged.to)}`) : ''}</p>`;
       return p2;
     } catch (e) { prev.innerHTML = ''; err.textContent = L('这个日期排不出来：', "Can't chart this date: ") + (e.message || L('请检查', 'please check it')); return null; }
   };
-  wireCityField(f, { lon: $('#f-lon', f), tz: $('#f-tz', f), note: $('#f-city-note', f), onChange: () => preview() });
+  wireCityField(f, { lon: $('#f-lon', f), tz: $('#f-tz', f), dst: $('#f-dst', f), note: $('#f-city-note', f), onChange: () => preview() });
   f.addEventListener('input', preview);
   f.addEventListener('change', () => { syncCal(); syncUnk(); preview(); });
   $('#fcancel', f).addEventListener('click', () => { wrap.innerHTML = ''; if (ctx.editId) location.hash = '#profiles'; });
@@ -214,7 +216,7 @@ export function renderPersonal(root, ctx) {
     const sm = summarize(A, ahead, { year: THIS_YEAR, dayun: cur, dayunRate: cur ? ratePeriodSafe(A, cur.gz) : null });
     const t = c.times;
     const hm = `${String(t.solar.h).padStart(2, '0')}:${String(t.solar.mi).padStart(2, '0')}`;
-    const solar = c.hourKnown ? (t.shiftMin ? L(`真太阳时 ${hm}`, `true solar time ${hm}`) : '') : L('时辰未知', 'hour unknown');
+    const solar = c.hourKnown ? (t.applied ? L(`真太阳时 ${hm}`, `true solar time ${hm}`) : t.shiftMin ? L(`标准时间 ${hm}`, `standard time ${hm}`) : '') : L('时辰未知', 'hour unknown');
     const J = L('、', ', '), SC = L('；', '; '), DOT = L('。', '.');
     const tab = TABS.some(x => x[0] === ctx.ptab) ? ctx.ptab : 'now';
     const ti = TABS.findIndex(x => x[0] === tab);
@@ -230,7 +232,7 @@ export function renderPersonal(root, ctx) {
         ${TABS.map(([k, zh, en]) => `<button type="button" role="tab" id="tab-${k}" aria-controls="tp-${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${L(zh, en)}</button>`).join('')}
       </div></div>
       <div class="tpanel" id="tp-now" role="tabpanel" aria-labelledby="tab-now" ${tab === 'now' ? '' : 'hidden'}>${nowPanel(A, ahead, cur)}</div>
-      <div class="tpanel" id="tp-pillars" role="tabpanel" aria-labelledby="tab-pillars" ${tab === 'pillars' ? '' : 'hidden'}>${pillarsPanel(A, cur)}</div>
+      <div class="tpanel" id="tp-pillars" role="tabpanel" aria-labelledby="tab-pillars" ${tab === 'pillars' ? '' : 'hidden'}>${pillarsPanel(A, cur, p)}</div>
       <div class="tpanel" id="tp-years" role="tabpanel" aria-labelledby="tab-years" ${tab === 'years' ? '' : 'hidden'}>
         <div id="explorer"></div>
         <section class="sec" id="s-dayun">
@@ -327,7 +329,30 @@ function nowPanel(A, ahead, cur) {
 }
 
 // ---------- 四柱 tab: the eight characters, what the tapped one means, the key facts ----------
-function pillarsPanel(A, cur) {
+// 时柱: say when 真太阳时 vs clock time gives a different hour pillar, when the time sits near a 时辰 edge,
+// and when summer time is ticked for a place that never had it
+const hmOf = f => `${String(f.h).padStart(2, '0')}:${String(f.mi).padStart(2, '0')}`;
+function hourNote(p, c) {
+  const hc = c.times.hourCheck; if (!hc) return '';
+  const out = [];
+  if (hc.solar && hc.solar.gz !== hc.clock.gz) {
+    const [u, o] = hc.useSolar ? [hc.solar, hc.clock] : [hc.clock, hc.solar];
+    const ck = hc.dst ? L('标准时间', 'standard time') : L('钟表时间', 'clock time'); // with summer time ticked the clock side is clock − 1 h
+    const un = hc.useSolar ? L('真太阳时', 'true solar time') : ck, on = hc.useSolar ? ck : L('真太阳时', 'true solar time');
+    out.push(L(`现在按${un} ${hmOf(u.hm)} 排，是 <b>${esc(u.gz)}</b>；按${on} ${hmOf(o.hm)} 是 <b>${esc(o.gz)}</b>。很多排盘网站用钟表时间。<a href="#settings">在设置里切换</a>`,
+      `Charted by ${un} ${hmOf(u.hm)}: <b>${esc(u.gz)}</b>. By ${on} ${hmOf(o.hm)} it would be <b>${esc(o.gz)}</b>. Many Bazi sites use clock time. <a href="#settings">Switch in Settings</a>`));
+  }
+  if (hc.edgeMin <= 15) out.push(L(`离换时辰只差 ${hc.edgeMin} 分钟，出生时间差几分钟，时柱就会不同。`, `Only ${hc.edgeMin} min from the next 时辰: a few minutes' error in the birth time changes the hour pillar.`));
+  if (hc.dst) {
+    const city = findCity(p.place?.name), x = city && cityInfo(city);
+    out.push(x && !x.dstMatters
+      ? L(`${esc(x.country)}没有实行过夏令时，这份档案却勾了"夏令时"，时间被多减了 1 小时。<a href="#edit-${esc(p.id)}">去改</a>`, `${esc(x.country)} never used summer time, but this chart has "Summer time" ticked, so an extra hour was taken off. <a href="#edit-${esc(p.id)}">Fix it</a>`)
+      : L('已按夏令时减去 1 小时。', 'Summer time: one hour taken off the clock.'));
+  }
+  return out.length ? `<dt>${L('时柱', 'Hour')}</dt><dd class="hnote">${out.join('<br>')}</dd>` : '';
+}
+
+function pillarsPanel(A, cur, p) {
   const c = A.chart, st = A.strength, y = A.yong, sp = A.spouse;
   const J = L('、', ', ');
   const uniq = a => [...new Set(a)];
@@ -343,6 +368,7 @@ function pillarsPanel(A, cur) {
     <div class="cap" id="capP" aria-live="polite">${charInfo(A, 'A-d-g')}</div>
     <p class="hint">${L('点任意一个字，看它的五行、十神和神煞', 'Tap any character to see its element, ten god and symbolic stars')}</p></div><div>
     <dl class="facts">
+      ${hourNote(p, c)}
       ${fact(L('强弱', 'Strength'), L(`${esc(st.label)}，帮身力量占 ${Math.round(st.share * 100)}%`, `${esc(tn(st.label))}, support ${Math.round(st.share * 100)}%`))}
       ${fact(L('用神', 'Useful'), `${y.yong.map(v => esc(v.name)).join(J)}<span class="muted">　${L('忌', 'avoid')} ${y.ji.map(v => esc(v.name)).join(J)}</span>`)}
       ${fact(L('配偶星', 'Spouse star'), esc(spouseLine))}

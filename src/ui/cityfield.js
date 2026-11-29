@@ -13,7 +13,7 @@ export function cityFieldHtml(name) {
 }
 
 // lon/tz: the inputs to fill when a city is picked. onChange runs after any change.
-export function wireCityField(root, { lon, tz, note, onChange }) {
+export function wireCityField(root, { lon, tz, dst, note, onChange }) {
   const input = root.querySelector('#f-city'), list = root.querySelector('#f-city-list');
   let items = [], active = -1, startVal = input.value;
   const optId = i => `f-city-o${i}`;
@@ -45,6 +45,7 @@ export function wireCityField(root, { lon, tz, note, onChange }) {
     if (el.dataset.free) { close(); setNote(); onChange?.(); lon.focus(); return; }
     const c = items[+el.dataset.i], x = cityInfo(c);
     input.value = startVal = x.label; lon.value = x.lon; tz.value = x.tz;
+    if (dst && !x.dstMatters) dst.checked = false; // never had summer time there
     close(); setNote(); onChange?.();
   };
   input.addEventListener('input', () => { open(); setNote(true); });
@@ -75,7 +76,7 @@ export function wireCityField(root, { lon, tz, note, onChange }) {
       close();
       // typed a known name without picking it: fill it in anyway (only if the text changed, so a hand-edited longitude survives)
       const c = input.value !== startVal && findCity(input.value);
-      if (c) { const x = cityInfo(c); input.value = x.label; lon.value = x.lon; tz.value = x.tz; startVal = x.label; onChange?.(); }
+      if (c) { const x = cityInfo(c); input.value = x.label; lon.value = x.lon; tz.value = x.tz; if (dst && !x.dstMatters) dst.checked = false; startVal = x.label; onChange?.(); }
       setNote();
     }, 120);
   });

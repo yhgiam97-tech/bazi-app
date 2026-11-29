@@ -21,16 +21,18 @@ export function resolveTimes(clock, place, useSolar) {
   const tz = Number(place?.tz ?? 8), dst = place?.dst ? 1 : 0;
   const utcMs = clockMs - (tz + dst) * 3600e3;
   const beijing = fields(utcMs + 8 * 3600e3); // solar terms are computed in UTC+8
-  let solar = fields(clockMs), shiftMin = 0, eot = 0;
+  // without 真太阳时 the hour still comes from standard time: summer time is taken back off the clock
+  const stdMs = clockMs - dst * 3600e3;
+  let solar = fields(stdMs), shiftMin = -60 * dst, eot = 0, applied = false;
   const lon = place?.lon;
   if (useSolar && lon !== '' && lon != null && !Number.isNaN(Number(lon))) {
     const lmt = utcMs + Number(lon) * 4 * 60e3;
     eot = equationOfTime(doy(new Date(lmt)));
     const tst = lmt + eot * 60e3;
     shiftMin = Math.round((tst - clockMs) / 60e3);
-    solar = fields(tst);
+    solar = fields(tst); applied = true;
   }
-  return { beijing, solar, shiftMin, eot: Math.round(eot * 10) / 10, utcMs };
+  return { beijing, std: fields(stdMs), solar, shiftMin, applied, eot: Math.round(eot * 10) / 10, utcMs };
 }
 
 // lunar-date input → solar clock fields
@@ -67,9 +69,24 @@ export function buildChart(profile, settings) {
   };
   // did 真太阳时 change the hour or day pillar compared with clock time?
   let solarChanged = null;
-  if (hourKnown && t.shiftMin) {
-    const ecClock = ec(clock, sect);
+  if (hourKnown && t.applied) {
+    const ecClock = ec(t.std, sect);
     if (ecClock.getTime() !== pillars.h.gz || ecClock.getDay() !== pillars.d.gz) solarChanged = { from: ecClock.getDay() + ' ' + ecClock.getTime(), to: pillars.d.gz + ' ' + pillars.h.gz };
+  }
+  // the hour pillar under both methods, so the chart can say when the choice in 设置 decides it,
+  // and how close the time used sits to a 时辰 boundary (odd hours)
+  let hourCheck = null;
+  if (hourKnown) {
+    // true solar time whether or not it is switched on (null when no longitude was given)
+    const ts = settings.trueSolarTime ? t : resolveTimes(clock, profile.place, true);
+    const clockEc = ec(t.std, sect), solarEc = ts.applied ? ec(ts.solar, sect) : null;
+    const useSolar = t.applied, used = t.solar;
+    const m = used.h * 60 + used.mi, r = ((m - 60) % 120 + 120) % 120; // 时辰 change at odd hours
+    hourCheck = {
+      clock: { hm: t.std, gz: clockEc.getTime(), day: clockEc.getDay() },
+      solar: solarEc ? { hm: ts.solar, gz: solarEc.getTime(), day: solarEc.getDay() } : null,
+      useSolar, edgeMin: Math.min(r, 120 - r), dst: !!profile.place?.dst,
+    };
   }
   const gender = profile.gender === 'F' ? 0 : 1;
   const yun = ecBj.getYun(gender, settings.yunSect === 2 ? 2 : 1);
@@ -80,7 +97,7 @@ export function buildChart(profile, settings) {
   return {
     profile, pillars, hourKnown, gender: profile.gender, dm: pillars.d.gan,
     birthYear: date.y,
-    times: { clock, ...t, solarChanged },
+    times: { clock, ...t, solarChanged, hourCheck },
     yun: { years: yun.getStartYear(), months: yun.getStartMonth(), days: yun.getStartDay(), start: yun.getStartSolar().toYmd(), approx: !hourKnown },
     dayun,
     extra: { taiYuan: ecBj.getTaiYuan(), mingGong: hourKnown ? ecSolar.getMingGong() : '' },

@@ -318,6 +318,7 @@ html[lang=en] .bp-col > .bp-g:nth-of-type(2) { align-items: flex-end; }
 .facts { display: grid; grid-template-columns: 5em minmax(0, 1fr); column-gap: 12px; row-gap: 12px; margin: 22px 0 0; font-size: 15px; line-height: 1.55; }
 html[lang=en] .facts { grid-template-columns: 7.5em minmax(0, 1fr); }
 .facts dt { font-size: 13px; color: var(--mute); padding-top: 2px; } .facts dd { margin: 0; }
+.facts dd.hnote { font-size: 14px; line-height: 1.65; color: var(--mute); } .facts dd.hnote b { color: var(--ink); font-family: var(--serif, inherit); } .facts dd.hnote a { color: var(--seal); white-space: nowrap; }
 .folds { margin-top: 20px; display: grid; gap: 8px; }
 .fold { border-radius: 14px; background: var(--soft); padding: 0 16px; }
 .fold[open] { padding-bottom: 16px; }
